@@ -1,7 +1,5 @@
 package com.fitai.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,7 +31,6 @@ public class HealthService {
 
     private final JdbcTemplate jdbcTemplate;
     private final StringRedisTemplate stringRedisTemplate;
-    private final ObjectMapper objectMapper;
 
     @Value("${qdrant.url}")
     private String qdrantUrl;
@@ -89,11 +86,8 @@ public class HealthService {
                     .GET()
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() != 200) {
-                return "DOWN";
-            }
-            JsonNode node = objectMapper.readTree(response.body());
-            return node.path("ready").asBoolean(false) ? "UP" : "DOWN";
+            // Qdrant /readyz 返回 HTTP 200 且响应文本包含 "ready" 即为健康
+            return response.statusCode() == 200 && response.body().contains("ready") ? "UP" : "DOWN";
         } catch (Exception e) {
             log.warn("Health check: vectorStore DOWN - {}", e.getMessage());
             return "DOWN";

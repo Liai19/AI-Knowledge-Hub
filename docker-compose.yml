@@ -49,9 +49,10 @@ services:
       - "6334:6334" # gRPC
     volumes:
       - qdrant-data:/qdrant/storage
-    # Qdrant 镜像没有 curl/wget，用 bash /dev/tcp 做 HTTP 探测
+    # Qdrant 镜像没有 curl/wget，用 bash /dev/tcp 做 HTTP 探测；
+    # /readyz 返回文本（如 "all shards are ready"），HTTP 200 即视为健康
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333; printf \"GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; grep -q \\\"ready\\\":true <&3'"]
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333; printf \"GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; grep -q ready <&3'"]
       interval: 10s
       timeout: 5s
       retries: 10
