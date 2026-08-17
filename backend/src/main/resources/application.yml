@@ -88,6 +88,9 @@ app:
   chunk:
     size: ${CHUNK_SIZE:1000}
     overlap: ${CHUNK_OVERLAP:150}
+  cache:
+    user-profile-ttl-seconds: ${USER_PROFILE_CACHE_TTL:1800}
+    conversation-messages-ttl-seconds: ${CONVERSATION_MESSAGES_CACHE_TTL:600}
 
 # ---------- JWT（Phase 1 启用） ----------
 jwt:
@@ -97,3 +100,10 @@ jwt:
 logging:
   level:
     com.fitai: info
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method

@@ -1,5 +1,7 @@
 package com.fitai.service;
 
+import com.fitai.cache.CacheService;
+import com.fitai.config.CacheProperties;
 import com.fitai.dto.LoginRequest;
 import com.fitai.dto.RegisterRequest;
 import com.fitai.entity.User;
@@ -24,6 +26,8 @@ public class AuthService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final CacheService cacheService;
+    private final CacheProperties cacheProperties;
 
     @Transactional
     public LoginResponse register(RegisterRequest request) {
@@ -59,15 +63,25 @@ public class AuthService {
 
     public UserVO me() {
         Long userId = SecurityUtils.requireCurrentUserId();
+        String cacheKey = cacheService.userProfileKey(userId);
+        var cached = cacheService.get(cacheKey, UserVO.class);
+        if (cached.isPresent()) {
+            return cached.get();
+        }
         User user = userMapper.findById(userId);
         if (user == null) {
             throw new BusinessException(40401, "用户不存在");
         }
-        return toUserVO(user);
+        UserVO vo = toUserVO(user);
+        cacheService.put(cacheKey, vo, cacheProperties.getUserProfileTtlSeconds());
+        return vo;
     }
 
     public void logout() {
         CustomUserDetails user = SecurityUtils.currentUser().orElse(null);
+        if (user != null) {
+            cacheService.evictUserProfile(user.getId());
+        }
         log.info("用户退出登录: username={}", user == null ? "?" : user.getUsername());
         // JWT 为无状态令牌，服务端登出 = 客户端丢弃 Token；
         // 后续 Phase 7 可引入 Redis 黑名单实现服务端强制失效

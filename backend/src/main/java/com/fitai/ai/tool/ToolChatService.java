@@ -7,6 +7,7 @@ import com.fitai.ai.llm.LlmChatResult;
 import com.fitai.ai.llm.LlmService;
 import com.fitai.ai.llm.LlmToolCall;
 import com.fitai.ai.prompt.PromptService;
+import com.fitai.cache.CacheService;
 import com.fitai.config.LlmProperties;
 import com.fitai.config.RagProperties;
 import com.fitai.dto.ChatRequest;
@@ -57,6 +58,7 @@ public class ToolChatService {
     private final RagProperties ragProperties;
     private final LlmProperties llmProperties;
     private final ObjectMapper objectMapper;
+    private final CacheService cacheService;
 
     @Transactional
     public ChatResponse toolChat(ChatRequest request) {
@@ -66,6 +68,7 @@ public class ToolChatService {
         List<ConversationMessage> history = messageMapper.findRecent(
                 conversation.getId(), ragProperties.getConversationHistorySize());
         messageMapper.insert(newMessage(conversation.getId(), "USER", question, null));
+        cacheService.evictConversationMessages(conversation.getId());
 
         List<ChatMessage> llmMessages = new ArrayList<>();
         llmMessages.add(new ChatMessage("system", toolSystemPrompt(userId, request.getKnowledgeBaseId())));
@@ -212,6 +215,7 @@ public class ToolChatService {
                     .toList();
             String metadata = objectMapper.writeValueAsString(Map.of("toolCalls", calls));
             messageMapper.insert(newMessage(conversationId, "ASSISTANT", content, metadata));
+            cacheService.evictConversationMessages(conversationId);
         } catch (Exception e) {
             log.warn("保存 Tool Call 助手消息失败: {}", e.getMessage());
         }
@@ -231,6 +235,7 @@ public class ToolChatService {
                     ? toolResult.resultJson()
                     : "{\"error\": \"" + escapeJson(toolResult.errorMessage()) + "\"}";
             messageMapper.insert(newMessage(conversationId, "TOOL", content, metadataJson));
+            cacheService.evictConversationMessages(conversationId);
         } catch (Exception e) {
             log.warn("保存 Tool 消息失败: {}", e.getMessage());
         }
@@ -244,6 +249,7 @@ public class ToolChatService {
             log.warn("序列化引用信息失败: {}", e.getMessage());
         }
         messageMapper.insert(newMessage(conversationId, "ASSISTANT", content, metadata));
+        cacheService.evictConversationMessages(conversationId);
     }
 
     private List<CitationVO> parseSearchCitations(String resultJson) {

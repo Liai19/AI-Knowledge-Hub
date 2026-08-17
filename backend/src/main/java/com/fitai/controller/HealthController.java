@@ -1,5 +1,7 @@
 package com.fitai.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.fitai.service.HealthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,11 +18,13 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/health")
 @RequiredArgsConstructor
+@Tag(name = "健康检查", description = "系统各组件状态（无需认证）")
 public class HealthController {
 
     private final HealthService healthService;
 
     @GetMapping
+    @Operation(summary = "健康检查", description = "返回数据库 / Redis / Qdrant / Embedding / LLM 状态，不套统一响应包装")
     public Map<String, String> health() {
         return healthService.getHealth();
     }

@@ -1,5 +1,7 @@
 package com.fitai.service;
 
+import com.fitai.cache.CacheService;
+import com.fitai.config.CacheProperties;
 import com.fitai.dto.ConversationCreateRequest;
 import com.fitai.entity.Conversation;
 import com.fitai.entity.ConversationMessage;
@@ -20,6 +22,8 @@ public class ConversationService {
 
     private final ConversationMapper conversationMapper;
     private final ConversationMessageMapper messageMapper;
+    private final CacheService cacheService;
+    private final CacheProperties cacheProperties;
 
     public ConversationVO create(ConversationCreateRequest request) {
         Long userId = SecurityUtils.requireCurrentUserId();
@@ -45,11 +49,19 @@ public class ConversationService {
         requireOwned(id);
         messageMapper.deleteByConversationId(id);
         conversationMapper.deleteById(id);
+        cacheService.evictConversationMessages(id);
     }
 
     public List<ConversationMessage> messages(Long id) {
         requireOwned(id);
-        return messageMapper.findByConversationId(id);
+        String cacheKey = cacheService.conversationMessagesKey(id);
+        var cached = cacheService.getList(cacheKey, ConversationMessage.class);
+        if (cached.isPresent()) {
+            return cached.get();
+        }
+        List<ConversationMessage> messages = messageMapper.findByConversationId(id);
+        cacheService.put(cacheKey, messages, cacheProperties.getConversationMessagesTtlSeconds());
+        return messages;
     }
 
     public Conversation requireOwned(Long id) {

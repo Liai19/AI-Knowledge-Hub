@@ -13,7 +13,8 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     ports:
-      - "3306:3306"
+      # 宿主机 3307，避免与本机 MySQL80 (3306) 冲突；容器间通过服务名 mysql:3306 通信
+      - "3307:3306"
     volumes:
       - mysql-data:/var/lib/mysql
       # 首次启动自动初始化 sql/schema.sql
@@ -49,8 +50,7 @@ services:
       - "6334:6334" # gRPC
     volumes:
       - qdrant-data:/qdrant/storage
-    # Qdrant 镜像没有 curl/wget，用 bash /dev/tcp 做 HTTP 探测；
-    # /readyz 返回文本（如 "all shards are ready"），HTTP 200 即视为健康
+    # Qdrant 镜像没有 curl/wget，用 bash /dev/tcp 做 HTTP 探测
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333; printf \"GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; grep -q ready <&3'"]
       interval: 10s
@@ -58,7 +58,70 @@ services:
       retries: 10
       start_period: 20s
 
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    container_name: akh-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_PORT: "8080"
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-ai_knowledge_hub}
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-akh-root-password}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-fitai_knowledge_chunks}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-v4-flash}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      EMBEDDING_DIMENSION: ${EMBEDDING_DIMENSION:-0}
+      JWT_SECRET: ${JWT_SECRET:-}
+      UPLOAD_DIR: /app/uploads/documents
+    ports:
+      - "8081:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080; printf \"GET /api/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3; grep -q HTTP/1.1 <&3'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    volumes:
+      - backend-uploads:/app/uploads
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    container_name: akh-frontend
+    restart: unless-stopped
+    ports:
+      - "8082:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
 volumes:
   mysql-data:
   redis-data:
   qdrant-data:
+  backend-uploads:

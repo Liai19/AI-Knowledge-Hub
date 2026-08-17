@@ -9,6 +9,7 @@ import com.fitai.ai.llm.LlmService;
 import com.fitai.ai.log.AiLogMeta;
 import com.fitai.ai.prompt.PromptService;
 import com.fitai.ai.rag.RagService;
+import com.fitai.cache.CacheService;
 import com.fitai.config.LlmProperties;
 import com.fitai.config.RagProperties;
 import com.fitai.dto.ChatRequest;
@@ -53,6 +54,7 @@ public class WorkflowService {
     private final PromptService promptService;
     private final RagProperties ragProperties;
     private final LlmProperties llmProperties;
+    private final CacheService cacheService;
 
     @Transactional
     public ChatResponse workflowChat(ChatRequest request) {
@@ -74,6 +76,7 @@ public class WorkflowService {
         List<ConversationMessage> history = messageMapper.findRecent(
                 conversation.getId(), ragProperties.getConversationHistorySize());
         messageMapper.insert(newMessage(conversation.getId(), "USER", question, null));
+        cacheService.evictConversationMessages(conversation.getId());
 
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(new ChatMessage("system", promptService.systemPrompt()));
@@ -104,6 +107,7 @@ public class WorkflowService {
         long latency = System.currentTimeMillis() - start;
         String answer = result.content() == null ? "" : result.content();
         messageMapper.insert(newMessage(conversation.getId(), "ASSISTANT", answer, null));
+        cacheService.evictConversationMessages(conversation.getId());
 
         AiCallLog logEntry = newLog(userId, conversation.getId(), "CHAT", null, null);
         logEntry.setPromptTokens(result.promptTokens());

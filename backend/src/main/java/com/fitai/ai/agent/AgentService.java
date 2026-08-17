@@ -5,6 +5,7 @@ import com.fitai.ai.llm.ChatMessage;
 import com.fitai.ai.llm.LlmChatResult;
 import com.fitai.ai.llm.LlmService;
 import com.fitai.ai.prompt.PromptService;
+import com.fitai.cache.CacheService;
 import com.fitai.config.AgentProperties;
 import com.fitai.config.LlmProperties;
 import com.fitai.config.RagProperties;
@@ -50,6 +51,7 @@ public class AgentService {
     private final RagProperties ragProperties;
     private final LlmProperties llmProperties;
     private final ObjectMapper objectMapper;
+    private final CacheService cacheService;
 
     @Transactional
     public AgentResult run(ChatRequest request) {
@@ -59,6 +61,7 @@ public class AgentService {
         List<ConversationMessage> history = messageMapper.findRecent(
                 conversation.getId(), ragProperties.getConversationHistorySize());
         messageMapper.insert(newMessage(conversation.getId(), "USER", question, null));
+        cacheService.evictConversationMessages(conversation.getId());
 
         AgentContext context = new AgentContext(
                 userId, conversation.getId(), request.getKnowledgeBaseId(), question);
@@ -196,6 +199,7 @@ public class AgentService {
         try {
             String metadata = objectMapper.writeValueAsString(Map.of("toolCalls", toolCalls));
             messageMapper.insert(newMessage(conversationId, "ASSISTANT", content, metadata));
+            cacheService.evictConversationMessages(conversationId);
         } catch (Exception e) {
             log.warn("保存 Agent 助手消息失败: {}", e.getMessage());
         }
@@ -211,6 +215,7 @@ public class AgentService {
             String metadataJson = objectMapper.writeValueAsString(metadata);
             String content = success ? result : "{\"error\": \"" + escapeJson(result) + "\"}";
             messageMapper.insert(newMessage(conversationId, "TOOL", content, metadataJson));
+            cacheService.evictConversationMessages(conversationId);
         } catch (Exception e) {
             log.warn("保存 Agent Tool 消息失败: {}", e.getMessage());
         }
@@ -224,6 +229,7 @@ public class AgentService {
             log.warn("序列化引用信息失败: {}", e.getMessage());
         }
         messageMapper.insert(newMessage(conversationId, "ASSISTANT", content, metadata));
+        cacheService.evictConversationMessages(conversationId);
     }
 
     private AiCallLog newLog(Long userId, Long conversationId, String errorCode, String errorMessage,

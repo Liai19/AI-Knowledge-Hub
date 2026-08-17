@@ -6,6 +6,7 @@ import com.fitai.ai.llm.ChatMessage;
 import com.fitai.ai.llm.LlmChatResult;
 import com.fitai.ai.llm.LlmService;
 import com.fitai.ai.log.AiLogMeta;
+import com.fitai.cache.CacheService;
 import com.fitai.ai.prompt.PromptService;
 import com.fitai.config.LlmProperties;
 import com.fitai.config.RagProperties;
@@ -59,6 +60,7 @@ public class RagService {
     private final RagProperties ragProperties;
     private final LlmProperties llmProperties;
     private final ObjectMapper objectMapper;
+    private final CacheService cacheService;
 
     @Transactional
     public ChatResponse chat(ChatRequest request) {
@@ -76,6 +78,7 @@ public class RagService {
         List<ConversationMessage> history = messageMapper.findRecent(
                 conversation.getId(), ragProperties.getConversationHistorySize());
         messageMapper.insert(newMessage(conversation.getId(), "USER", question, null));
+        cacheService.evictConversationMessages(conversation.getId());
 
         List<VectorSearchResultVO> hits = List.of();
         if (ragMode) {
@@ -194,6 +197,7 @@ public class RagService {
             log.warn("序列化引用信息失败: {}", e.getMessage());
         }
         messageMapper.insert(newMessage(conversationId, "ASSISTANT", content, metadata));
+        cacheService.evictConversationMessages(conversationId);
     }
 
     private AiCallLog newLog(Long userId, Long conversationId, String requestType, AiLogMeta meta, String model,
