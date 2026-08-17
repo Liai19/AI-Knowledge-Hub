@@ -1,0 +1,32 @@
+# ---- Java / Maven ----
+backend/target/
+*.class
+*.log
+hs_err_pid*
+
+# ---- Node / frontend ----
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+pnpm-debug.log*
+
+# ---- IDE ----
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Secrets（严禁提交 API Key / JWT Secret / 数据库密码）----
+.env
+*.env
+!*.env.example
+
+# ---- Runtime data ----
+backend/uploads/
+!backend/uploads/.gitkeep

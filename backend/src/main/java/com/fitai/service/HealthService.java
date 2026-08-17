@@ -1,0 +1,110 @@
+package com.fitai.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * 系统健康检查：
+ * - database：MySQL 执行 SELECT 1
+ * - redis：Redis PING
+ * - vectorStore：Qdrant /readyz
+ * - ai：环境变量是否已配置（不发起真实调用）
+ *
+ * 任一依赖不可用只影响对应状态值，不影响服务本身启动。
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class HealthService {
+
+    private final JdbcTemplate jdbcTemplate;
+    private final StringRedisTemplate stringRedisTemplate;
+    private final ObjectMapper objectMapper;
+
+    @Value("${qdrant.url}")
+    private String qdrantUrl;
+
+    @Value("${ai.api-key}")
+    private String aiApiKey;
+
+    @Value("${ai.model}")
+    private String aiModel;
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(2))
+            .build();
+
+    public Map<String, String> getHealth() {
+        Map<String, String> health = new LinkedHashMap<>();
+        health.put("status", "UP");
+        health.put("database", checkDatabase());
+        health.put("redis", checkRedis());
+        health.put("vectorStore", checkQdrant());
+        health.put("ai", isAiConfigured() ? "CONFIGURED" : "NOT_CONFIGURED");
+        return health;
+    }
+
+    private String checkDatabase() {
+        try {
+            Integer one = jdbcTemplate.queryForObject("SELECT 1", Integer.class);
+            return Integer.valueOf(1).equals(one) ? "UP" : "DOWN";
+        } catch (Exception e) {
+            log.warn("Health check: database DOWN - {}", e.getMessage());
+            return "DOWN";
+        }
+    }
+
+    private String checkRedis() {
+        try {
+            if (stringRedisTemplate.getConnectionFactory() == null) {
+                return "DOWN";
+            }
+            String pong = stringRedisTemplate.getConnectionFactory().getConnection().ping();
+            return "PONG".equalsIgnoreCase(pong) ? "UP" : "DOWN";
+        } catch (Exception e) {
+            log.warn("Health check: redis DOWN - {}", e.getMessage());
+            return "DOWN";
+        }
+    }
+
+    private String checkQdrant() {
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(qdrantUrl + "/readyz"))
+                    .timeout(Duration.ofSeconds(2))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return "DOWN";
+            }
+            JsonNode node = objectMapper.readTree(response.body());
+            return node.path("ready").asBoolean(false) ? "UP" : "DOWN";
+        } catch (Exception e) {
+            log.warn("Health check: vectorStore DOWN - {}", e.getMessage());
+            return "DOWN";
+        }
+    }
+
+    private boolean isAiConfigured() {
+        return notBlank(aiApiKey) && notBlank(aiModel);
+    }
+
+    private boolean notBlank(String value) {
+        return value != null && !value.isBlank();
+    }
+}

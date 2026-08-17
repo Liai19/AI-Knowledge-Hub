@@ -1,0 +1,57 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ai-knowledge-hub
+
+  # ---------- MySQL ----------
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ai_knowledge_hub}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      # 数据库暂不可用时允许应用继续启动，由 /api/health 如实上报
+      initialization-fail-timeout: -1
+      maximum-pool-size: 10
+      connection-timeout: 3000
+      validation-timeout: 2000
+
+  # ---------- Redis ----------
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+
+  # ---------- 文件上传限制（Phase 2 使用） ----------
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+# ---------- AI（OpenAI-compatible；留空则 AI 功能提示“未配置”） ----------
+ai:
+  base-url: ${LLM_BASE_URL:}
+  api-key: ${LLM_API_KEY:}
+  model: ${LLM_MODEL:}
+  embedding-model: ${EMBEDDING_MODEL:}
+
+# ---------- Qdrant ----------
+qdrant:
+  url: ${QDRANT_URL:http://localhost:6333}
+
+# ---------- JWT（Phase 1 启用） ----------
+jwt:
+  secret: ${JWT_SECRET:}
+  expire-hours: 24
+
+logging:
+  level:
+    com.fitai: info
