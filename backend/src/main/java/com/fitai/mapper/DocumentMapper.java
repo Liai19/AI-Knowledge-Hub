@@ -24,6 +24,8 @@ public interface DocumentMapper {
 
     int countByOwnerId(Long ownerId);
 
+    int countByKnowledgeBaseId(Long knowledgeBaseId);
+
     List<Document> findRecentByOwnerId(@Param("ownerId") Long ownerId, @Param("limit") int limit);
 
     @Delete("DELETE FROM documents")

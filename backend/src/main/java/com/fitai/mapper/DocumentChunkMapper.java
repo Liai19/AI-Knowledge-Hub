@@ -18,6 +18,11 @@ public interface DocumentChunkMapper {
 
     int countByOwnerId(Long ownerId);
 
+    int countByKnowledgeBaseId(Long knowledgeBaseId);
+
+    int countByKnowledgeBaseAndVectorStatus(@Param("knowledgeBaseId") Long knowledgeBaseId,
+                                            @Param("status") String status);
+
     int countByOwnerAndVectorStatus(@Param("ownerId") Long ownerId, @Param("status") String status);
 
     int updateVectorStatus(DocumentChunk chunk);

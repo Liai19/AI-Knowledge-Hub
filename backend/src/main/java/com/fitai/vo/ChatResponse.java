@@ -12,4 +12,5 @@ public class ChatResponse {
     private Long conversationId;
     private MessageVO message;
     private List<CitationVO> citations;
+    private List<ToolCallDisplayVO> toolCalls;
 }

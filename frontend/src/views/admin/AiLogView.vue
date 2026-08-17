@@ -6,7 +6,7 @@ const logs = ref([])
 const loading = ref(false)
 
 const typeLabel = (type) =>
-  ({ RAG_CHAT: '知识库问答', CHAT: '普通对话' }[type] || type)
+  ({ RAG_CHAT: '知识库问答', CHAT: '普通对话', TOOL_CHAT: '智能工具' }[type] || type)
 
 async function load() {
   loading.value = true
@@ -39,6 +39,7 @@ onMounted(load)
           </el-tag>
         </template>
       </el-table-column>
+      <el-table-column prop="toolCount" label="工具数" width="80" align="center" />
       <el-table-column prop="promptTokens" label="输入 Token" width="90" align="right" />
       <el-table-column prop="completionTokens" label="输出 Token" width="90" align="right" />
       <el-table-column prop="totalTokens" label="总 Token" width="90" align="right" />

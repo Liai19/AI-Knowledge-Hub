@@ -31,6 +31,15 @@
         WHERE d.owner_id = #{ownerId}
     </select>
 
+    <select id="countByKnowledgeBaseId" resultType="int">
+        SELECT COUNT(*) FROM document_chunks WHERE knowledge_base_id = #{knowledgeBaseId}
+    </select>
+
+    <select id="countByKnowledgeBaseAndVectorStatus" resultType="int">
+        SELECT COUNT(*) FROM document_chunks
+        WHERE knowledge_base_id = #{knowledgeBaseId} AND vector_status = #{status}
+    </select>
+
     <select id="countByOwnerAndVectorStatus" resultType="int">
         SELECT COUNT(*)
         FROM document_chunks c

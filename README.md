@@ -186,6 +186,22 @@ pageNumber / chunkId / chunkIndex / score），保存到 assistant 消息的 met
 prompt/completion/total tokens（API 未返回则 NULL）、latency_ms、success、
 error_code、error_message。失败日志通过独立事务保存，即使外层事务回滚也不会丢失。
 
+## 当前进度：Phase 5 —— Function Calling + Tool Calling
+
+- DeepSeek Function Calling：messages + tools → DeepSeek → tool_calls → 后端执行 →
+  tool 结果回传 → 最终答案；支持一次返回多个 Tool Call，最多 3 轮避免无限循环
+- 三个真实 Tool（均做参数校验与 owner 权限校验，权限在 Tool 内部再次确认）：
+  - `search_knowledge_base`：真实 Embedding + Qdrant 向量检索，返回 Chunk / 文档 / 页码 / score
+  - `get_document`：文档元数据 + 向量索引状态
+  - `get_knowledge_base_stats`：文档数 / Chunk 数 / 索引状态统计
+- Tool 架构：`ToolRegistry`（注册表）→ `ToolDefinition`（name / description / JSON Schema）→
+  `ToolExecutor`；未知工具、非法参数、执行异常都转换为可控错误结果回传模型，不崩溃
+- Tool 调用完全由模型决策，不做 `contains("多少")` 之类的关键词判断
+- `POST /api/chat` 新增 `mode=tool`（智能工具），RAG / 普通对话保持不变
+- 会话消息支持 `TOOL` 角色（metadata 保存 toolName / arguments / result，不含任何密钥）
+- AI 日志新增 `TOOL_CHAT` 与 `tool_count`
+- 前端 Chat 新增「智能工具」模式，AI 回复下方折叠展示「调用工具：🔧 工具名 + 参数」
+
 ## 本地启动
 
 详见后续阶段的 `docs/deployment.md`，当前最小启动方式：

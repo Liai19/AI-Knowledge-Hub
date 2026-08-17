@@ -3,6 +3,7 @@ package com.fitai.ai.llm;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fitai.config.LlmProperties;
 import com.fitai.exception.BusinessException;
+import com.fitai.ai.tool.ToolDefinition;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -11,6 +12,8 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,12 +42,22 @@ public class LlmService {
     }
 
     public LlmChatResult chat(List<ChatMessage> messages) {
-        requireConfigured();
-        List<Map<String, String>> llmMessages = messages.stream()
-                .map(m -> Map.of("role", m.role(), "content", m.content()))
-                .toList();
-        Map<String, Object> body = Map.of("model", properties.getModel(), "messages", llmMessages);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", properties.getModel());
+        body.put("messages", messages.stream().map(this::toLlmMessage).toList());
+        return callChat(body);
+    }
 
+    public LlmChatResult chatWithTools(List<ChatMessage> messages, List<ToolDefinition> tools) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", properties.getModel());
+        body.put("messages", messages.stream().map(this::toLlmMessage).toList());
+        body.put("tools", tools.stream().map(ToolDefinition::toFunctionSchema).toList());
+        return callChat(body);
+    }
+
+    private LlmChatResult callChat(Map<String, Object> body) {
+        requireConfigured();
         JsonNode response;
         try {
             response = restClient.post()
@@ -68,6 +81,28 @@ public class LlmService {
         return parseResponse(response);
     }
 
+    private Map<String, Object> toLlmMessage(ChatMessage message) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("role", message.role());
+        if (message.content() != null) {
+            map.put("content", message.content());
+        }
+        if (message.toolCalls() != null && !message.toolCalls().isEmpty()) {
+            map.put("tool_calls", message.toolCalls().stream()
+                    .map(toolCall -> Map.of(
+                            "id", toolCall.id(),
+                            "type", "function",
+                            "function", Map.of(
+                                    "name", toolCall.name(),
+                                    "arguments", toolCall.arguments())))
+                    .toList());
+        }
+        if (message.toolCallId() != null) {
+            map.put("tool_call_id", message.toolCallId());
+        }
+        return map;
+    }
+
     private void requireConfigured() {
         if (!isConfigured()) {
             throw new BusinessException(40005,
@@ -81,14 +116,29 @@ public class LlmService {
             throw new BusinessException(50202, "LLM API 返回格式异常：缺少 choices");
         }
         JsonNode first = response.get("choices").get(0);
-        if (!first.hasNonNull("message") || !first.get("message").hasNonNull("content")) {
-            throw new BusinessException(50202, "LLM API 返回格式异常：缺少 message.content");
+        if (!first.hasNonNull("message")) {
+            throw new BusinessException(50202, "LLM API 返回格式异常：缺少 message");
         }
-        String content = first.get("message").get("content").asText();
+        JsonNode message = first.get("message");
+        String content = message.path("content").isNull() ? null : message.path("content").asText();
+        List<LlmToolCall> toolCalls = null;
+        JsonNode calls = message.path("tool_calls");
+        if (calls.isArray() && !calls.isEmpty()) {
+            toolCalls = new ArrayList<>();
+            for (JsonNode call : calls) {
+                toolCalls.add(new LlmToolCall(
+                        call.path("id").asText(""),
+                        call.path("function").path("name").asText(""),
+                        call.path("function").path("arguments").asText("{}")));
+            }
+        }
+        if (content == null && (toolCalls == null || toolCalls.isEmpty())) {
+            throw new BusinessException(50202, "LLM API 返回格式异常：缺少 content 或 tool_calls");
+        }
         JsonNode usage = response.path("usage");
         Integer promptTokens = usage.hasNonNull("prompt_tokens") ? usage.get("prompt_tokens").asInt() : null;
         Integer completionTokens = usage.hasNonNull("completion_tokens") ? usage.get("completion_tokens").asInt() : null;
         Integer totalTokens = usage.hasNonNull("total_tokens") ? usage.get("total_tokens").asInt() : null;
-        return new LlmChatResult(content, promptTokens, completionTokens, totalTokens);
+        return new LlmChatResult(content, toolCalls, promptTokens, completionTokens, totalTokens);
     }
 }

@@ -5,10 +5,10 @@
 
     <insert id="insert" parameterType="com.fitai.entity.AiCallLog"
             useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO ai_call_logs (user_id, conversation_id, request_type, model,
+        INSERT INTO ai_call_logs (user_id, conversation_id, request_type, tool_count, model,
                                   prompt_tokens, completion_tokens, total_tokens,
                                   latency_ms, success, error_code, error_message)
-        VALUES (#{userId}, #{conversationId}, #{requestType}, #{model},
+        VALUES (#{userId}, #{conversationId}, #{requestType}, #{toolCount}, #{model},
                 #{promptTokens}, #{completionTokens}, #{totalTokens},
                 #{latencyMs}, #{success}, #{errorCode}, #{errorMessage})
     </insert>
@@ -43,6 +43,7 @@
                u.username,
                l.conversation_id AS conversationId,
                l.request_type AS requestType,
+               l.tool_count AS toolCount,
                l.model,
                l.prompt_tokens AS promptTokens,
                l.completion_tokens AS completionTokens,

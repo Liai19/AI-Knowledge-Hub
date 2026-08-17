@@ -47,6 +47,10 @@
         SELECT COUNT(*) FROM documents WHERE owner_id = #{ownerId}
     </select>
 
+    <select id="countByKnowledgeBaseId" resultType="int">
+        SELECT COUNT(*) FROM documents WHERE knowledge_base_id = #{knowledgeBaseId}
+    </select>
+
     <select id="findRecentByOwnerId" resultType="com.fitai.entity.Document">
         SELECT id, knowledge_base_id, owner_id, original_name, stored_name, file_path,
                file_type, file_size, status, chunk_count, error_message, created_at, updated_at

@@ -29,7 +29,9 @@ const citationDrawerVisible = ref(false)
 const citationChunks = ref([])
 const citationLoading = ref(false)
 
-const currentModeLabel = computed(() => (form.mode === 'rag' ? '知识库问答' : '普通对话'))
+const currentModeLabel = computed(() =>
+  form.mode === 'rag' ? '知识库问答' : form.mode === 'tool' ? '智能工具' : '普通对话')
+const toolCallVisible = reactive({})
 
 function renderMarkdown(content) {
   try {
@@ -44,6 +46,16 @@ function parseCitations(metadata) {
   try {
     const parsed = JSON.parse(metadata)
     return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function parseToolCalls(metadata) {
+  if (!metadata) return []
+  try {
+    const parsed = JSON.parse(metadata)
+    return Array.isArray(parsed?.toolCalls) ? parsed.toolCalls : []
   } catch {
     return []
   }
@@ -65,11 +77,14 @@ async function openConversation(conversationId) {
   loadingHistory.value = true
   try {
     const list = await getMessages(conversationId)
-    messages.value = list.map((message) => ({
-      role: message.role === 'USER' ? 'user' : 'assistant',
-      content: message.content,
-      citations: message.role === 'ASSISTANT' ? parseCitations(message.metadata) : [],
-    }))
+    messages.value = list
+      .filter((message) => message.role === 'USER' || message.role === 'ASSISTANT')
+      .map((message) => ({
+        role: message.role === 'USER' ? 'user' : 'assistant',
+        content: message.content,
+        citations: message.role === 'ASSISTANT' ? parseCitations(message.metadata) : [],
+        toolCalls: message.role === 'ASSISTANT' ? parseToolCalls(message.metadata) : [],
+      }))
     scrollToBottom()
   } finally {
     loadingHistory.value = false
@@ -118,6 +133,7 @@ async function send() {
       role: 'assistant',
       content: data.message.content,
       citations: data.citations || [],
+      toolCalls: data.toolCalls || [],
     })
     await loadConversations()
     scrollToBottom()
@@ -147,6 +163,17 @@ function scrollToBottom() {
       messageListRef.value.scrollTop = messageListRef.value.scrollHeight
     }
   })
+}
+
+function formatArguments(argumentsText) {
+  try {
+    const parsed = JSON.parse(argumentsText)
+    return Object.entries(parsed)
+      .map(([key, value]) => `${key}=${value}`)
+      .join('，')
+  } catch {
+    return argumentsText
+  }
 }
 
 onMounted(async () => {
@@ -192,13 +219,14 @@ onMounted(async () => {
         <el-radio-group v-model="form.mode" size="small">
           <el-radio-button value="rag">知识库问答</el-radio-button>
           <el-radio-button value="plain">普通对话</el-radio-button>
+          <el-radio-button value="tool">智能工具</el-radio-button>
         </el-radio-group>
         <el-select
           v-model="form.knowledgeBaseId"
           size="small"
           style="width: 220px"
           placeholder="选择知识库"
-          :disabled="form.mode !== 'rag'"
+          :disabled="form.mode === 'plain'"
         >
           <el-option v-for="kb in knowledgeBases" :key="kb.id" :label="kb.name" :value="kb.id" />
         </el-select>
@@ -210,6 +238,20 @@ onMounted(async () => {
           <div class="bubble">
             <div v-if="msg.role === 'assistant'" class="markdown-body" v-html="renderMarkdown(msg.content)" />
             <div v-else class="user-text">{{ msg.content }}</div>
+            <div v-if="msg.role === 'assistant' && msg.toolCalls.length > 0" class="tool-calls">
+              <div class="tool-calls-title">调用工具：</div>
+              <div
+                v-for="(toolCall, ti) in msg.toolCalls"
+                :key="ti"
+                class="tool-call-item"
+                @click="toolCallVisible[`${index}-${ti}`] = !toolCallVisible[`${index}-${ti}`]"
+              >
+                🔧 {{ toolCall.name }}
+                <span v-if="toolCallVisible[`${index}-${ti}`]" class="tool-call-args">
+                  参数：{{ formatArguments(toolCall.arguments) }}
+                </span>
+              </div>
+            </div>
             <div v-if="msg.role === 'assistant' && msg.citations.length > 0" class="citations">
               <div class="citations-title">引用来源：</div>
               <div
@@ -368,6 +410,28 @@ onMounted(async () => {
   font-size: 12px;
   color: #909399;
   margin-bottom: 4px;
+}
+.tool-calls {
+  margin-top: 10px;
+  border-top: 1px dashed #dcdfe6;
+  padding-top: 8px;
+}
+.tool-calls-title {
+  font-size: 12px;
+  color: #909399;
+  margin-bottom: 4px;
+}
+.tool-call-item {
+  font-size: 13px;
+  color: #e6a23c;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+.tool-call-args {
+  display: block;
+  color: #606266;
+  font-size: 12px;
+  margin-top: 2px;
 }
 .citation-item {
   font-size: 13px;

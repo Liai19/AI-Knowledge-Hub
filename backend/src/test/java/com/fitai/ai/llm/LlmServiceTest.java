@@ -1,6 +1,7 @@
 package com.fitai.ai.llm;
 
 import com.fitai.config.LlmProperties;
+import com.fitai.ai.tool.ToolDefinition;
 import com.fitai.exception.BusinessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,10 +12,12 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.anything;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -92,5 +95,33 @@ class LlmServiceTest {
         BusinessException e = assertThrows(BusinessException.class,
                 () -> service.chat(List.of(new ChatMessage("user", "x"))));
         assertEquals(40005, e.getCode());
+    }
+
+    @Test
+    void chatWithToolsParsesToolCalls() {
+        server.expect(requestTo("http://llm.test/chat/completions"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(jsonPath("$.tools.length()").value(1))
+                .andExpect(jsonPath("$.tools[0].function.name").value("get_knowledge_base_stats"))
+                .andRespond(withSuccess(
+                        "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":["
+                                + "{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"get_knowledge_base_stats\","
+                                + "\"arguments\":\"{\\\"knowledgeBaseId\\\":1}\"}}]}}],"
+                                + "\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":2,\"total_tokens\":3}}",
+                        MediaType.APPLICATION_JSON));
+
+        ToolDefinition tool = ToolDefinition.builder()
+                .name("get_knowledge_base_stats")
+                .description("统计知识库")
+                .parameters(Map.of("type", "object", "properties", Map.of(), "required", List.of()))
+                .build();
+
+        LlmChatResult result = service.chatWithTools(
+                List.of(new ChatMessage("user", "有多少文档")), List.of(tool));
+        assertEquals(1, result.toolCalls().size());
+        assertEquals("get_knowledge_base_stats", result.toolCalls().get(0).name());
+        assertEquals("{\"knowledgeBaseId\":1}", result.toolCalls().get(0).arguments());
+        assertEquals(3, result.totalTokens());
+        server.verify();
     }
 }
