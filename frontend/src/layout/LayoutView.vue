@@ -11,6 +11,7 @@ const userStore = useUserStore()
 const menuItems = [
   { path: '/dashboard', label: '仪表盘', icon: 'Odometer' },
   { path: '/knowledge', label: '知识库', icon: 'FolderOpened' },
+  { path: '/search', label: '向量检索', icon: 'Search' },
   { path: '/chat', label: 'AI 对话', icon: 'ChatDotRound', disabled: true },
   { path: '/admin', label: '管理后台', icon: 'Setting', disabled: true },
 ]

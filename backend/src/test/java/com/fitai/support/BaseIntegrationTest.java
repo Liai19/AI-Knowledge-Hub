@@ -12,8 +12,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import com.fitai.vector.QdrantService;
 
 import java.util.Map;
 
@@ -42,6 +44,10 @@ public abstract class BaseIntegrationTest {
 
     @Autowired
     protected DocumentChunkMapper chunkMapper;
+
+    // Phase 3：集成测试中统一 Mock Qdrant，避免依赖真实服务；真实 Qdrant 行为由 QdrantServiceTest 覆盖
+    @MockitoBean
+    protected QdrantService qdrantService;
 
     @BeforeEach
     void cleanDatabase() {

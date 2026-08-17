@@ -75,12 +75,16 @@ CREATE TABLE IF NOT EXISTS document_chunks (
   content           TEXT            NOT NULL COMMENT '切片文本',
   chunk_index       INT             NOT NULL COMMENT '切片序号（从 0 开始）',
   page_number       INT             NULL COMMENT '页码（如有）',
+  vector_status     VARCHAR(20)     NOT NULL DEFAULT 'PENDING' COMMENT '向量状态：PENDING / INDEXING / INDEXED / FAILED',
+  vector_error      VARCHAR(1000)   NULL COMMENT '向量化失败原因',
+  vector_updated_at DATETIME(3)     NULL COMMENT '向量同步时间',
   updated_at        DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间',
   created_at        DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
   PRIMARY KEY (id),
   UNIQUE KEY uk_doc_chunk (document_id, chunk_index),
   KEY idx_kb_id (knowledge_base_id),
   KEY idx_chunk_id (chunk_id),
+  KEY idx_vector_status (vector_status),
   CONSTRAINT fk_chunk_doc FOREIGN KEY (document_id) REFERENCES documents (id) ON DELETE CASCADE,
   CONSTRAINT fk_chunk_kb FOREIGN KEY (knowledge_base_id) REFERENCES knowledge_bases (id) ON DELETE CASCADE
 ) ENGINE = InnoDB COMMENT = '文档切片表';

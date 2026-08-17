@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { deleteDocument, getDocumentChunks, getDocuments, uploadDocument } from '@/api/document'
 import { getKnowledgeBase } from '@/api/knowledge'
+import { indexDocument, reindexDocument } from '@/api/vector'
 
 const route = useRoute()
 const router = useRouter()
@@ -98,6 +99,33 @@ async function remove(row) {
   }
 }
 
+async function runIndex(row, isReindex) {
+  if (isReindex) {
+    try {
+      await ElMessageBox.confirm(
+        `重新索引将删除「${row.originalName}」的旧向量后重新生成，确定继续吗？`,
+        '重新索引确认',
+        { type: 'warning' },
+      )
+    } catch {
+      return
+    }
+  }
+  try {
+    const result = isReindex ? await reindexDocument(row.id) : await indexDocument(row.id)
+    if (result.failed > 0) {
+      ElMessage.warning(
+        `索引完成：成功 ${result.indexed}，跳过 ${result.skipped}，失败 ${result.failed}`,
+      )
+    } else {
+      ElMessage.success(`索引完成：成功 ${result.indexed}，跳过 ${result.skipped}`)
+    }
+    await load()
+  } catch (e) {
+    ElMessage.error(e.message || '索引失败')
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -130,13 +158,44 @@ onMounted(load)
         </template>
       </el-table-column>
       <el-table-column prop="chunkCount" label="Chunk 数" width="90" align="center" />
+      <el-table-column label="向量索引" width="130" align="center">
+        <template #default="{ row }">
+          <template v-if="row.vectorStats && row.vectorStats.total > 0">
+            <el-tooltip :content="`已索引 ${row.vectorStats.indexed} / ${row.vectorStats.total}，失败 ${row.vectorStats.failed}`" placement="top">
+              <el-tag
+                :type="row.vectorStats.indexed === row.vectorStats.total ? 'success'
+                  : (row.vectorStats.failed > 0 ? 'danger' : 'info')"
+                size="small"
+              >
+                {{ row.vectorStats.indexed }}/{{ row.vectorStats.total }}
+              </el-tag>
+            </el-tooltip>
+          </template>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
       <el-table-column label="上传时间" width="170">
         <template #default="{ row }">{{ new Date(row.createdAt).toLocaleString() }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="180" fixed="right">
+      <el-table-column label="操作" width="300" fixed="right">
         <template #default="{ row }">
           <el-button size="small" type="primary" :disabled="row.status !== 'READY'" @click="showChunks(row)">
             查看 Chunk
+          </el-button>
+          <el-button
+            size="small"
+            type="warning"
+            :disabled="row.status !== 'READY' || (row.vectorStats && row.vectorStats.indexed === row.vectorStats.total)"
+            @click="runIndex(row, false)"
+          >
+            建立索引
+          </el-button>
+          <el-button
+            size="small"
+            :disabled="row.status !== 'READY' || !(row.vectorStats && row.vectorStats.total > 0)"
+            @click="runIndex(row, true)"
+          >
+            重新索引
           </el-button>
           <el-button size="small" type="danger" @click="remove(row)">删除</el-button>
         </template>

@@ -49,6 +49,84 @@ READY / FAILED（失败记录 error_message）
 以 `chunk_id` 作为 Qdrant 向量点 ID 写入向量数据库，再基于 Qdrant 做相似度检索。
 MySQL 负责业务数据与 Chunk 原文，Qdrant 负责向量，二者职责分离。
 
+## 当前进度：Phase 3 —— Embedding + Qdrant 向量检索
+
+- OpenAI-compatible Embedding 接入（`EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` /
+  `EMBEDDING_MODEL` / `EMBEDDING_DIMENSION`，可复用 LLM 的 Base URL / Key）
+- `document_chunks` 增加 `vector_status`（PENDING / INDEXING / INDEXED / FAILED）、
+  `vector_error`、`vector_updated_at`，MySQL 不保存向量数组
+- Qdrant Collection `fitai_knowledge_chunks`（Cosine 距离），首次使用自动创建，
+  已存在时校验维度与距离算法，不匹配则明确报错，绝不静默重建
+- 向量化：`POST /api/documents/{id}/index`（跳过已 INDEXED）、
+  `POST /api/documents/{id}/reindex`（删除旧 Points 后重建）
+- 删除文档时同步删除 Qdrant Points（失败则事务回滚并报错，避免孤儿向量）
+- 相似度检索：`POST /api/search`（Query Embedding → Qdrant 过滤搜索 → 阈值过滤 → Top K）
+- 前端：文档页「建立索引 / 重新索引」、向量检索测试页、Dashboard 索引统计
+
+### 为什么使用向量数据库？
+
+关键词/规则检索无法理解语义。用户问“公司的年假怎么计算？”，文档里写的是
+“累计工作满三年不满十年的，每年年假十天”——二者没有共同关键词，但语义相近。
+向量数据库把文本映射到高维向量，用向量相似度衡量语义距离，才能支撑真正的 RAG。
+
+### 为什么选择 Qdrant？
+
+- 开源、Rust 实现，性能高，Docker 一键启动，本地演示零成本
+- REST + gRPC 双接口，REST 便于讲解与调试
+- 原生支持 payload 过滤（按 knowledgeBaseId 过滤）、Cosine 距离、批量 upsert
+
+### 为什么使用 Cosine Similarity？
+
+OpenAI-compatible Embedding 模型的输出经过归一化，向量范数为 1，此时
+余弦相似度与内积等价，且不受向量长度影响，语义比较稳定，是 Embedding 检索的事实标准。
+
+### Chunk 如何进入向量数据库？
+
+```text
+READY Chunk
+  ↓ 读取未 INDEXED 的 Chunk
+  ↓ 按 batch-size（默认 20）批量调用 Embedding API
+  ↓ 以 chunk_id 为 Point ID 构造 payload（documentId / knowledgeBaseId /
+  ↓   chunkIndex / pageNumber / content / documentName / fileType）
+  ↓ Qdrant upsert（同 ID 覆盖，不会产生重复 Point）
+  ↓ vector_status = INDEXED
+```
+
+### Query 如何检索？
+
+```text
+用户问题 → 归属校验（403）→ Query Embedding → Qdrant search
+  ↓ Qdrant filter: knowledgeBaseId = 当前知识库
+  ↓ score >= scoreThreshold
+  ↓ Top K（1-20）按 score 降序返回
+```
+
+### 如何保证知识库隔离？
+
+两层：1) 后端先校验 `knowledge_bases.owner_id`，非本人直接 403，不进入 Qdrant；
+2) Qdrant 搜索请求必须携带 `knowledgeBaseId` filter，服务端构造，不信任客户端参数，
+即使 Qdrant 被直接调用也无法跨库检索。
+
+### 如何处理重新索引？
+
+`reindex` 先按 `documentId` 删除 Qdrant Points，再把 MySQL 中该文档全部
+Chunk 重置为 PENDING 后重新 Embedding + upsert。普通 `index` 只处理未 INDEXED
+的 Chunk（已 INDEXED 跳过，FAILED 自动重试）。因此“MySQL Chunk 与 Qdrant Point
+一一对应”：Chunk 删除 → Point 删除；Chunk 重建 → Point upsert；
+文档重新索引 → 旧 Point 删除后重写。
+
+### 如何保证 MySQL 与 Qdrant 基本一致？
+
+以 MySQL 的 `vector_status` 为唯一事实来源：只有标记 INDEXED 的 Chunk 才认为
+已同步；删除文档时先删 Qdrant 再删 MySQL，任一步失败都会回滚并返回错误，
+不会留下“孤儿向量”。
+
+### 批量 Embedding 说明
+
+采用 OpenAI-compatible `/embeddings` 批量接口：每批最多 `EMBEDDING_BATCH_SIZE`
+（默认 20）条文本一次请求返回，避免逐条请求。测试环境通过 Mock Embedding
+Provider（固定维度向量）验证流程；正式运行与手工验收必须调用真实 Embedding API。
+
 ## 本地启动
 
 详见后续阶段的 `docs/deployment.md`，当前最小启动方式：

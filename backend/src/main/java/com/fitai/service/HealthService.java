@@ -1,5 +1,6 @@
 package com.fitai.service;
 
+import com.fitai.ai.embedding.EmbeddingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +32,7 @@ public class HealthService {
 
     private final JdbcTemplate jdbcTemplate;
     private final StringRedisTemplate stringRedisTemplate;
+    private final EmbeddingService embeddingService;
 
     @Value("${qdrant.url}")
     private String qdrantUrl;
@@ -50,7 +52,10 @@ public class HealthService {
         health.put("status", "UP");
         health.put("database", checkDatabase());
         health.put("redis", checkRedis());
-        health.put("vectorStore", checkQdrant());
+        String qdrantStatus = checkQdrant();
+        health.put("vectorStore", qdrantStatus);
+        health.put("qdrant", qdrantStatus);
+        health.put("embedding", embeddingService.isConfigured() ? "CONFIGURED" : "NOT_CONFIGURED");
         health.put("ai", isAiConfigured() ? "CONFIGURED" : "NOT_CONFIGURED");
         return health;
     }

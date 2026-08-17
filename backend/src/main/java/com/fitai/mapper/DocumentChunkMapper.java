@@ -18,6 +18,14 @@ public interface DocumentChunkMapper {
 
     int countByOwnerId(Long ownerId);
 
+    int countByOwnerAndVectorStatus(@Param("ownerId") Long ownerId, @Param("status") String status);
+
+    int updateVectorStatus(DocumentChunk chunk);
+
+    int resetVectorStatusByDocumentId(Long documentId);
+
+    com.fitai.vo.VectorStatsVO vectorStatsByDocumentId(Long documentId);
+
     int deleteByDocumentId(Long documentId);
 
     int deleteByKnowledgeBaseId(Long knowledgeBaseId);

@@ -6,6 +6,7 @@ import RegisterView from '@/views/register/RegisterView.vue'
 import DashboardView from '@/views/dashboard/DashboardView.vue'
 import KnowledgeListView from '@/views/knowledge/KnowledgeListView.vue'
 import DocumentListView from '@/views/documents/DocumentListView.vue'
+import SearchView from '@/views/search/SearchView.vue'
 
 const routes = [
   {
@@ -42,6 +43,12 @@ const routes = [
         name: 'documents',
         component: DocumentListView,
         meta: { title: '文档管理', requiresAuth: true },
+      },
+      {
+        path: 'search',
+        name: 'search',
+        component: SearchView,
+        meta: { title: '向量检索', requiresAuth: true },
       },
     ],
   },

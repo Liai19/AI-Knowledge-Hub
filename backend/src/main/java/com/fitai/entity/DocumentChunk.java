@@ -14,6 +14,9 @@ public class DocumentChunk {
     private String content;
     private Integer chunkIndex;
     private Integer pageNumber;
+    private String vectorStatus;
+    private String vectorError;
+    private LocalDateTime vectorUpdatedAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

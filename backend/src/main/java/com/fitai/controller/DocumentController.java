@@ -2,8 +2,10 @@ package com.fitai.controller;
 
 import com.fitai.common.ApiResponse;
 import com.fitai.service.DocumentService;
+import com.fitai.service.DocumentIndexService;
 import com.fitai.vo.DocumentChunkVO;
 import com.fitai.vo.DocumentVO;
+import com.fitai.vo.IndexResultVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,6 +24,7 @@ import java.util.List;
 public class DocumentController {
 
     private final DocumentService documentService;
+    private final DocumentIndexService documentIndexService;
 
     @PostMapping("/knowledge-bases/{knowledgeBaseId}/documents")
     public ApiResponse<DocumentVO> upload(@PathVariable Long knowledgeBaseId,
@@ -43,6 +46,16 @@ public class DocumentController {
     public ApiResponse<Void> delete(@PathVariable Long id) {
         documentService.delete(id);
         return ApiResponse.ok();
+    }
+
+    @PostMapping("/documents/{id}/index")
+    public ApiResponse<IndexResultVO> index(@PathVariable Long id) {
+        return ApiResponse.ok(documentIndexService.indexDocument(id));
+    }
+
+    @PostMapping("/documents/{id}/reindex")
+    public ApiResponse<IndexResultVO> reindex(@PathVariable Long id) {
+        return ApiResponse.ok(documentIndexService.reindexDocument(id));
     }
 
     @GetMapping("/documents/{documentId}/chunks")

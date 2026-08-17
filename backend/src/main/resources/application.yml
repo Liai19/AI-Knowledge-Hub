@@ -46,6 +46,17 @@ ai:
 # ---------- Qdrant ----------
 qdrant:
   url: ${QDRANT_URL:http://localhost:6333}
+  collection: ${QDRANT_COLLECTION:fitai_knowledge_chunks}
+  distance: ${QDRANT_DISTANCE:Cosine}
+
+# ---------- Embedding（OpenAI-compatible；可复用 LLM 的 Base URL / Key） ----------
+embedding:
+  base-url: ${EMBEDDING_BASE_URL:${LLM_BASE_URL:}}
+  api-key: ${EMBEDDING_API_KEY:${LLM_API_KEY:}}
+  model: ${EMBEDDING_MODEL:}
+  dimension: ${EMBEDDING_DIMENSION:0}
+  timeout-seconds: ${EMBEDDING_TIMEOUT_SECONDS:30}
+  batch-size: ${EMBEDDING_BATCH_SIZE:20}
 
 # ---------- 文件上传与 Chunk 切分（Phase 2） ----------
 app:

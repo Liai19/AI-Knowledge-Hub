@@ -111,6 +111,33 @@ onMounted(() => {
     </section>
 
     <section class="section">
+      <h2>向量索引统计</h2>
+      <el-row v-loading="statsLoading" :gutter="16">
+        <el-col :span="8">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value success">{{ stats?.indexedChunks ?? '-' }}</div>
+            <div class="stat-label">已索引 Chunk</div>
+          </el-card>
+        </el-col>
+        <el-col :span="8">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value info">{{ stats?.pendingChunks ?? '-' }}</div>
+            <div class="stat-label">待索引 Chunk</div>
+          </el-card>
+        </el-col>
+        <el-col :span="8">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value danger">{{ stats?.failedChunks ?? '-' }}</div>
+            <div class="stat-label">索引失败 Chunk</div>
+          </el-card>
+        </el-col>
+      </el-row>
+      <p class="tip">
+        未配置 Embedding API 时无法索引；配置后在文档页点击「建立索引」，失败原因会写入 vector_error。
+      </p>
+    </section>
+
+    <section class="section">
       <h2>最近上传文档</h2>
       <el-table v-loading="statsLoading" :data="stats?.recentDocuments || []" border stripe size="small">
         <el-table-column prop="originalName" label="文件名" min-width="200" show-overflow-tooltip />
@@ -195,6 +222,15 @@ onMounted(() => {
   font-size: 28px;
   font-weight: 700;
   color: #409eff;
+}
+.stat-value.success {
+  color: #67c23a;
+}
+.stat-value.info {
+  color: #909399;
+}
+.stat-value.danger {
+  color: #f56c6c;
 }
 .stat-label {
   margin-top: 8px;

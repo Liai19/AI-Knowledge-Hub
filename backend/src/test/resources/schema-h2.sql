@@ -44,6 +44,9 @@ CREATE TABLE IF NOT EXISTS document_chunks (
   content           CLOB NOT NULL,
   chunk_index       INT NOT NULL,
   page_number       INT,
+  vector_status     VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  vector_error      VARCHAR(1000),
+  vector_updated_at TIMESTAMP,
   created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

@@ -20,3 +20,10 @@ app:
   chunk:
     size: 200
     overlap: 30
+
+embedding:
+  base-url: http://embedding.test
+  api-key: test-key
+  model: test-embedding-model
+  dimension: 3
+  batch-size: 1

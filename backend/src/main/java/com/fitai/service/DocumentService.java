@@ -9,8 +9,10 @@ import com.fitai.mapper.DocumentMapper;
 import com.fitai.parser.DocumentParser;
 import com.fitai.parser.ParsedDocument;
 import com.fitai.security.SecurityUtils;
+import com.fitai.vector.QdrantService;
 import com.fitai.vo.DocumentChunkVO;
 import com.fitai.vo.DocumentVO;
+import com.fitai.vo.VectorStatsVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -40,6 +42,7 @@ public class DocumentService {
     private final DocumentChunkService chunkService;
     private final UploadProperties uploadProperties;
     private final List<DocumentParser> parsers;
+    private final QdrantService qdrantService;
 
     @Transactional
     public DocumentVO upload(Long knowledgeBaseId, MultipartFile file) {
@@ -81,28 +84,41 @@ public class DocumentService {
             log.error("文档处理失败: id={}, name={}, error={}", document.getId(), originalName, message);
             updateStatus(document.getId(), "FAILED", 0, truncate(message, 1000));
         }
-        return DocumentVO.from(documentMapper.findById(document.getId()));
+        return toVO(documentMapper.findById(document.getId()));
     }
 
     public List<DocumentVO> listByKnowledgeBase(Long knowledgeBaseId) {
         knowledgeBaseService.requireOwned(knowledgeBaseId);
         return documentMapper.findByKnowledgeBaseId(knowledgeBaseId).stream()
-                .map(DocumentVO::from)
+                .map(this::toVO)
                 .toList();
     }
 
     public DocumentVO get(Long id) {
-        return DocumentVO.from(requireOwnedDocument(id));
+        return toVO(requireOwnedDocument(id));
     }
 
     @Transactional
     public void delete(Long id) {
         Document document = requireOwnedDocument(id);
-        // 删除文档时同步删除 Chunk 与磁盘文件
+        // 顺序：Qdrant Points → MySQL Chunk → MySQL Document → 磁盘文件
+        try {
+            qdrantService.deleteByDocumentId(id);
+        } catch (Exception e) {
+            log.error("删除文档向量失败: documentId={}, error={}", id, e.getMessage());
+            throw new BusinessException(50003, "删除文档向量失败: " + e.getMessage());
+        }
         chunkMapper.deleteByDocumentId(id);
         documentMapper.deleteById(id);
         fileStorageService.delete(document.getStoredName());
         log.info("删除文档: id={}, name={}", id, document.getOriginalName());
+    }
+
+    /**
+     * 供索引 / 搜索等服务使用：返回归属校验通过的文档。
+     */
+    public Document getOwned(Long id) {
+        return requireOwnedDocument(id);
     }
 
     public List<DocumentChunkVO> chunks(Long documentId) {
@@ -212,5 +228,15 @@ public class DocumentService {
             return null;
         }
         return message.length() <= max ? message : message.substring(0, max);
+    }
+
+    private DocumentVO toVO(Document document) {
+        DocumentVO vo = DocumentVO.from(document);
+        VectorStatsVO stats = chunkMapper.vectorStatsByDocumentId(document.getId());
+        if (stats == null) {
+            stats = new VectorStatsVO();
+        }
+        vo.setVectorStats(stats);
+        return vo;
     }
 }

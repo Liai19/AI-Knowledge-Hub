@@ -29,6 +29,8 @@ class HealthControllerTest {
                 .andExpect(jsonPath("$.database").exists())
                 .andExpect(jsonPath("$.redis").exists())
                 .andExpect(jsonPath("$.vectorStore").exists())
+                .andExpect(jsonPath("$.qdrant").exists())
+                .andExpect(jsonPath("$.embedding").exists())
                 .andExpect(jsonPath("$.ai").exists());
     }
 

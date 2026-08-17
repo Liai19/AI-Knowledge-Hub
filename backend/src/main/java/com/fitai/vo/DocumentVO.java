@@ -18,6 +18,7 @@ public class DocumentVO {
     private String status;
     private Integer chunkCount;
     private String errorMessage;
+    private VectorStatsVO vectorStats;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
