@@ -55,9 +55,25 @@ public class HealthService {
         String qdrantStatus = checkQdrant();
         health.put("vectorStore", qdrantStatus);
         health.put("qdrant", qdrantStatus);
-        health.put("embedding", embeddingService.isConfigured() ? "CONFIGURED" : "NOT_CONFIGURED");
+        health.put("embedding", checkEmbedding());
         health.put("ai", isAiConfigured() ? "CONFIGURED" : "NOT_CONFIGURED");
         return health;
+    }
+
+    /**
+     * Embedding 状态：未配置返回 NOT_CONFIGURED；配置后通过一次真实维度探测验证连通性，
+     * 成功返回 UP，失败返回 DOWN（结果会被 EmbeddingService 缓存，重复检查不会反复调用 API）。
+     */
+    private String checkEmbedding() {
+        if (!embeddingService.isConfigured()) {
+            return "NOT_CONFIGURED";
+        }
+        try {
+            return embeddingService.getDimension() > 0 ? "UP" : "DOWN";
+        } catch (Exception e) {
+            log.warn("Health check: embedding DOWN - {}", e.getMessage());
+            return "DOWN";
+        }
     }
 
     private String checkDatabase() {
