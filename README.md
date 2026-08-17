@@ -40,3 +40,12 @@ curl http://localhost:8080/api/health
 ```
 
 返回 `database` / `redis` / `vectorStore` / `ai` 各组件状态；AI 未配置时返回 `"ai": "NOT_CONFIGURED"`，不影响系统启动。
+
+> 本机说明：如果 8080 端口已被其他项目占用，可用环境变量覆盖后端端口并同步前端代理目标：
+>
+> ```bash
+> # 后端
+> $env:SERVER_PORT = '8081'; mvn spring-boot:run
+> # 前端
+> $env:VITE_API_TARGET = 'http://localhost:8081'; npm run dev
+> ```
