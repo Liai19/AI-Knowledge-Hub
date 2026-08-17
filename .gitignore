@@ -28,5 +28,6 @@ desktop.ini
 !*.env.example
 
 # ---- Runtime data ----
+uploads/
 backend/uploads/
 !backend/uploads/.gitkeep

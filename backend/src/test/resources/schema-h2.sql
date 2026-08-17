@@ -9,3 +9,41 @@ CREATE TABLE IF NOT EXISTS users (
   created_at    TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
   updated_at    TIMESTAMP    DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS knowledge_bases (
+  id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+  name        VARCHAR(100) NOT NULL,
+  description VARCHAR(500),
+  owner_id    BIGINT NOT NULL,
+  status      TINYINT NOT NULL DEFAULT 1,
+  created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS documents (
+  id               BIGINT AUTO_INCREMENT PRIMARY KEY,
+  knowledge_base_id BIGINT NOT NULL,
+  owner_id         BIGINT NOT NULL,
+  original_name    VARCHAR(255) NOT NULL,
+  stored_name      VARCHAR(255),
+  file_path        VARCHAR(500),
+  file_type        VARCHAR(20),
+  file_size        BIGINT,
+  status           VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  chunk_count      INT NOT NULL DEFAULT 0,
+  error_message    VARCHAR(1000),
+  created_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS document_chunks (
+  id                BIGINT AUTO_INCREMENT PRIMARY KEY,
+  chunk_id          VARCHAR(64) NOT NULL,
+  document_id       BIGINT NOT NULL,
+  knowledge_base_id BIGINT NOT NULL,
+  content           CLOB NOT NULL,
+  chunk_index       INT NOT NULL,
+  page_number       INT,
+  created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

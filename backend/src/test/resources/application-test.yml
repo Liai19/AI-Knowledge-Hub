@@ -12,3 +12,11 @@ spring:
 jwt:
   secret: test-secret-for-h2-integration-tests-0123456789
   expire-hours: 1
+
+app:
+  upload:
+    dir: target/test-uploads
+    max-size-mb: 1
+  chunk:
+    size: 200
+    overlap: 30

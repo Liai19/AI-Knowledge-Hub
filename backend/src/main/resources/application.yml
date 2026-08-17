@@ -47,6 +47,15 @@ ai:
 qdrant:
   url: ${QDRANT_URL:http://localhost:6333}
 
+# ---------- 文件上传与 Chunk 切分（Phase 2） ----------
+app:
+  upload:
+    dir: ${UPLOAD_DIR:uploads/documents}
+    max-size-mb: ${UPLOAD_MAX_SIZE_MB:20}
+  chunk:
+    size: ${CHUNK_SIZE:1000}
+    overlap: ${CHUNK_OVERLAP:150}
+
 # ---------- JWT（Phase 1 启用） ----------
 jwt:
   secret: ${JWT_SECRET:}

@@ -1,0 +1,28 @@
+产品技术文档（示例）
+
+1. 系统概述
+本系统是一套面向企业的智能知识库与问答平台，采用前后端分离架构。
+后端基于 Java 21 与 Spring Boot 3 构建，前端基于 Vue 3 与 Element Plus 构建。
+系统提供知识库管理、文档上传、智能问答、统计报表等核心能力。
+
+2. 系统架构
+系统分为表现层、应用层、数据层与 AI 能力层四部分。
+表现层由 Vue 3 单页应用承担，通过 REST API 与后端通信。
+应用层包含认证、知识库、文档处理、对话等业务服务。
+数据层使用 MySQL 存储业务数据，Redis 提供缓存，Qdrant 提供向量检索。
+AI 能力层负责大模型调用、向量化与检索增强生成。
+
+3. 技术选型
+后端：Java 21、Spring Boot 3.5、MyBatis、MySQL 8、Redis。
+前端：Vue 3、Vite、Element Plus、Pinia、Axios、ECharts。
+AI：OpenAI 兼容接口、Embedding 模型、Qdrant 向量数据库。
+
+4. 部署说明
+开发环境通过 docker compose 启动 MySQL、Redis 与 Qdrant。
+后端默认端口 8080，前端开发服务器端口 5173。
+所有密钥均通过环境变量注入，禁止写入代码仓库。
+
+5. 接口约定
+接口统一返回 code、message、data 三段式结构，code 为 0 表示成功。
+需要登录的接口使用 JWT Bearer Token 鉴权。
+文件上传使用 multipart/form-data 格式，支持 PDF、TXT、Markdown。

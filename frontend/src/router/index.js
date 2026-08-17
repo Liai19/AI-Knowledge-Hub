@@ -4,6 +4,8 @@ import LayoutView from '@/layout/LayoutView.vue'
 import LoginView from '@/views/login/LoginView.vue'
 import RegisterView from '@/views/register/RegisterView.vue'
 import DashboardView from '@/views/dashboard/DashboardView.vue'
+import KnowledgeListView from '@/views/knowledge/KnowledgeListView.vue'
+import DocumentListView from '@/views/documents/DocumentListView.vue'
 
 const routes = [
   {
@@ -28,6 +30,18 @@ const routes = [
         name: 'dashboard',
         component: DashboardView,
         meta: { title: '仪表盘', requiresAuth: true },
+      },
+      {
+        path: 'knowledge',
+        name: 'knowledge',
+        component: KnowledgeListView,
+        meta: { title: '知识库', requiresAuth: true },
+      },
+      {
+        path: 'knowledge/:id/documents',
+        name: 'documents',
+        component: DocumentListView,
+        meta: { title: '文档管理', requiresAuth: true },
       },
     ],
   },

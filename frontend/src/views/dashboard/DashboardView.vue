@@ -1,10 +1,17 @@
 <script setup>
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { getDashboardStats } from '@/api/dashboard'
 import { getHealth } from '@/api/health'
 
+const router = useRouter()
+
 const health = ref(null)
-const loading = ref(false)
-const errorMessage = ref('')
+const healthLoading = ref(false)
+const healthError = ref('')
+
+const stats = ref(null)
+const statsLoading = ref(false)
 
 const techs = [
   { name: 'Spring Boot 3.5', desc: 'Java 21 后端框架，分层架构' },
@@ -21,19 +28,40 @@ const statusType = (value) => {
   return 'danger'
 }
 
+const statusLabel = (status) =>
+  ({ READY: '成功', PROCESSING: '处理中', FAILED: '失败', PENDING: '等待处理' }[status] || status)
+const statusTagType = (status) =>
+  ({ READY: 'success', PROCESSING: 'warning', FAILED: 'danger', PENDING: 'info' }[status] || 'info')
+
 async function loadHealth() {
-  loading.value = true
-  errorMessage.value = ''
+  healthLoading.value = true
+  healthError.value = ''
   try {
     health.value = await getHealth()
-  } catch (e) {
-    errorMessage.value = '无法连接后端服务，请确认 Spring Boot 已启动。'
+  } catch {
+    healthError.value = '无法连接后端服务，请确认 Spring Boot 已启动。'
   } finally {
-    loading.value = false
+    healthLoading.value = false
   }
 }
 
-onMounted(loadHealth)
+async function loadStats() {
+  statsLoading.value = true
+  try {
+    stats.value = await getDashboardStats()
+  } finally {
+    statsLoading.value = false
+  }
+}
+
+function goDocuments(row) {
+  router.push(`/knowledge/${row.knowledgeBaseId}/documents`)
+}
+
+onMounted(() => {
+  loadHealth()
+  loadStats()
+})
 </script>
 
 <template>
@@ -41,16 +69,68 @@ onMounted(loadHealth)
     <section class="hero">
       <h1>企业级智能知识库与 Agent 问答系统</h1>
       <p>基于 RAG + Function Calling + Agent + Workflow 的完整 AI 应用后端工程</p>
-      <el-button :loading="loading" @click="loadHealth">刷新后端状态</el-button>
+      <el-button :loading="healthLoading" @click="loadHealth">刷新状态</el-button>
     </section>
 
     <el-alert
-      v-if="errorMessage"
-      :title="errorMessage"
+      v-if="healthError"
+      :title="healthError"
       type="error"
       show-icon
       :closable="false"
     />
+
+    <section class="section">
+      <h2>数据概览</h2>
+      <el-row v-loading="statsLoading" :gutter="16">
+        <el-col :span="6">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ stats?.knowledgeBaseCount ?? '-' }}</div>
+            <div class="stat-label">知识库数量</div>
+          </el-card>
+        </el-col>
+        <el-col :span="6">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ stats?.documentCount ?? '-' }}</div>
+            <div class="stat-label">文档数量</div>
+          </el-card>
+        </el-col>
+        <el-col :span="6">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ stats?.chunkCount ?? '-' }}</div>
+            <div class="stat-label">Chunk 数量</div>
+          </el-card>
+        </el-col>
+        <el-col :span="6">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ health?.status ?? '-' }}</div>
+            <div class="stat-label">后端状态</div>
+          </el-card>
+        </el-col>
+      </el-row>
+    </section>
+
+    <section class="section">
+      <h2>最近上传文档</h2>
+      <el-table v-loading="statsLoading" :data="stats?.recentDocuments || []" border stripe size="small">
+        <el-table-column prop="originalName" label="文件名" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="fileType" label="类型" width="80" align="center" />
+        <el-table-column label="状态" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="chunkCount" label="Chunk 数" width="90" align="center" />
+        <el-table-column label="上传时间" width="170">
+          <template #default="{ row }">{{ new Date(row.createdAt).toLocaleString() }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="110">
+          <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="goDocuments(row)">查看</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </section>
 
     <section v-if="health" class="section">
       <h2>后端健康状态</h2>
@@ -71,9 +151,6 @@ onMounted(loadHealth)
           <el-tag :type="statusType(health.ai)">{{ health.ai }}</el-tag>
         </el-descriptions-item>
       </el-descriptions>
-      <p class="tip">
-        AI 未配置时显示 NOT_CONFIGURED，不影响系统运行；配置 LLM 环境变量后自动启用。
-      </p>
     </section>
 
     <section class="section">
@@ -91,7 +168,7 @@ onMounted(loadHealth)
 <style scoped>
 .hero {
   text-align: center;
-  padding: 40px 0 24px;
+  padding: 32px 0 24px;
 }
 .hero h1 {
   margin: 0 0 12px;
@@ -111,10 +188,18 @@ onMounted(loadHealth)
   margin: 0 0 16px;
   font-size: 18px;
 }
-.tip {
+.stat-card {
+  text-align: center;
+}
+.stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: #409eff;
+}
+.stat-label {
+  margin-top: 8px;
   color: #909399;
   font-size: 13px;
-  margin-top: 12px;
 }
 .tech-grid {
   display: grid;

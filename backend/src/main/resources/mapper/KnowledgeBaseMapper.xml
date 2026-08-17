@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fitai.mapper.KnowledgeBaseMapper">
+
+    <insert id="insert" parameterType="com.fitai.entity.KnowledgeBase"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO knowledge_bases (name, description, owner_id, status)
+        VALUES (#{name}, #{description}, #{ownerId}, #{status})
+    </insert>
+
+    <update id="update" parameterType="com.fitai.entity.KnowledgeBase">
+        UPDATE knowledge_bases
+        SET name = #{name},
+            description = #{description},
+            status = #{status},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM knowledge_bases WHERE id = #{id}
+    </delete>
+
+    <select id="findById" resultType="com.fitai.entity.KnowledgeBase">
+        SELECT id, name, description, owner_id, status, created_at, updated_at
+        FROM knowledge_bases
+        WHERE id = #{id}
+    </select>
+
+    <select id="findVOByOwnerId" resultType="com.fitai.vo.KnowledgeBaseVO">
+        SELECT kb.id,
+               kb.name,
+               kb.description,
+               kb.owner_id AS ownerId,
+               kb.status,
+               kb.created_at AS createdAt,
+               kb.updated_at AS updatedAt,
+               (SELECT COUNT(*) FROM documents d WHERE d.knowledge_base_id = kb.id) AS docCount
+        FROM knowledge_bases kb
+        WHERE kb.owner_id = #{ownerId}
+        ORDER BY kb.created_at DESC
+    </select>
+
+    <select id="findVOById" resultType="com.fitai.vo.KnowledgeBaseVO">
+        SELECT kb.id,
+               kb.name,
+               kb.description,
+               kb.owner_id AS ownerId,
+               kb.status,
+               kb.created_at AS createdAt,
+               kb.updated_at AS updatedAt,
+               (SELECT COUNT(*) FROM documents d WHERE d.knowledge_base_id = kb.id) AS docCount
+        FROM knowledge_bases kb
+        WHERE kb.id = #{id}
+    </select>
+
+    <select id="countByOwnerId" resultType="int">
+        SELECT COUNT(*) FROM knowledge_bases WHERE owner_id = #{ownerId}
+    </select>
+
+</mapper>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fitai.mapper.DocumentChunkMapper">
+
+    <insert id="insert" parameterType="com.fitai.entity.DocumentChunk"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO document_chunks (chunk_id, document_id, knowledge_base_id,
+                                     content, chunk_index, page_number)
+        VALUES (#{chunkId}, #{documentId}, #{knowledgeBaseId},
+                #{content}, #{chunkIndex}, #{pageNumber})
+    </insert>
+
+    <select id="findByDocumentId" resultType="com.fitai.entity.DocumentChunk">
+        SELECT id, chunk_id, document_id, knowledge_base_id, content,
+               chunk_index, page_number, created_at, updated_at
+        FROM document_chunks
+        WHERE document_id = #{documentId}
+        ORDER BY chunk_index
+    </select>
+
+    <select id="countByDocumentId" resultType="int">
+        SELECT COUNT(*) FROM document_chunks WHERE document_id = #{documentId}
+    </select>
+
+    <select id="countByOwnerId" resultType="int">
+        SELECT COUNT(*)
+        FROM document_chunks c
+        INNER JOIN documents d ON d.id = c.document_id
+        WHERE d.owner_id = #{ownerId}
+    </select>
+
+    <delete id="deleteByDocumentId">
+        DELETE FROM document_chunks WHERE document_id = #{documentId}
+    </delete>
+
+    <delete id="deleteByKnowledgeBaseId">
+        DELETE FROM document_chunks WHERE knowledge_base_id = #{knowledgeBaseId}
+    </delete>
+
+</mapper>
