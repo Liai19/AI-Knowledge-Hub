@@ -40,6 +40,8 @@ onMounted(load)
         </template>
       </el-table-column>
       <el-table-column prop="toolCount" label="工具数" width="80" align="center" />
+      <el-table-column prop="workflowIntent" label="意图" width="80" align="center" />
+      <el-table-column prop="agentSteps" label="步数" width="70" align="center" />
       <el-table-column prop="promptTokens" label="输入 Token" width="90" align="right" />
       <el-table-column prop="completionTokens" label="输出 Token" width="90" align="right" />
       <el-table-column prop="totalTokens" label="总 Token" width="90" align="right" />

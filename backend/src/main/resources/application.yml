@@ -74,6 +74,12 @@ rag:
   conversation-history-size: ${RAG_CONVERSATION_HISTORY_SIZE:10}
   max-message-chars: ${RAG_MAX_MESSAGE_CHARS:4000}
 
+# ---------- Agent ----------
+agent:
+  max-steps: ${AGENT_MAX_STEPS:5}
+  max-tool-calls: ${AGENT_MAX_TOOL_CALLS:10}
+  timeout-seconds: ${AGENT_TIMEOUT_SECONDS:30}
+
 # ---------- 文件上传与 Chunk 切分（Phase 2） ----------
 app:
   upload:

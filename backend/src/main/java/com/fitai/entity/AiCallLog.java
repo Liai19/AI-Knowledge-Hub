@@ -12,6 +12,8 @@ public class AiCallLog {
     private Long conversationId;
     private String requestType;
     private Integer toolCount;
+    private Integer agentSteps;
+    private String workflowIntent;
     private String model;
     private Integer promptTokens;
     private Integer completionTokens;

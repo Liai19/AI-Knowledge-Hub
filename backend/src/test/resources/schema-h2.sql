@@ -75,6 +75,8 @@ CREATE TABLE IF NOT EXISTS ai_call_logs (
   conversation_id   BIGINT,
   request_type      VARCHAR(50) NOT NULL DEFAULT 'CHAT',
   tool_count        INT,
+  agent_steps       INT,
+  workflow_intent   VARCHAR(20),
   model             VARCHAR(100),
   prompt_tokens     INT,
   completion_tokens INT,

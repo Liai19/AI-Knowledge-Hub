@@ -5,6 +5,7 @@ import com.fitai.ai.embedding.EmbeddingService;
 import com.fitai.ai.llm.ChatMessage;
 import com.fitai.ai.llm.LlmChatResult;
 import com.fitai.ai.llm.LlmService;
+import com.fitai.ai.log.AiLogMeta;
 import com.fitai.ai.prompt.PromptService;
 import com.fitai.config.LlmProperties;
 import com.fitai.config.RagProperties;
@@ -61,10 +62,15 @@ public class RagService {
 
     @Transactional
     public ChatResponse chat(ChatRequest request) {
+        return chat(request, null);
+    }
+
+    @Transactional
+    public ChatResponse chat(ChatRequest request, AiLogMeta meta) {
         Long userId = SecurityUtils.requireCurrentUserId();
         String question = request.getMessage().trim();
         boolean ragMode = !"plain".equalsIgnoreCase(request.getMode());
-        String requestType = ragMode ? "RAG_CHAT" : "CHAT";
+        String requestType = meta != null ? meta.requestType() : (ragMode ? "RAG_CHAT" : "CHAT");
 
         Conversation conversation = resolveConversation(request, userId, question);
         List<ConversationMessage> history = messageMapper.findRecent(
@@ -87,7 +93,7 @@ public class RagService {
             if (hits.isEmpty()) {
                 String noInfo = "当前知识库中没有找到足够相关的信息，请尝试换一种问法或上传相关文档。";
                 saveAssistantMessage(conversation.getId(), noInfo, List.of());
-                aiCallLogMapper.insert(newLog(userId, conversation.getId(), requestType,
+                aiCallLogMapper.insert(newLog(userId, conversation.getId(), requestType, meta,
                         null, null, null, null, 0L, 1, null, null));
                 return buildResponse(conversation.getId(), noInfo, List.of());
             }
@@ -111,7 +117,7 @@ public class RagService {
             long latency = System.currentTimeMillis() - start;
             log.error("LLM 调用失败: conversationId={}, code={}, error={}",
                     conversation.getId(), e.getCode(), e.getMessage());
-            AiCallLog failLog = newLog(userId, conversation.getId(), requestType,
+            AiCallLog failLog = newLog(userId, conversation.getId(), requestType, meta,
                     llmProperties.getModel(), null, null, null, latency, 0,
                     String.valueOf(e.getCode()), truncate(e.getMessage(), 1000));
             // 失败日志使用独立事务保存；会话会随外层事务回滚，故不关联 conversation_id，避免外键锁等待
@@ -121,7 +127,7 @@ public class RagService {
         } catch (Exception e) {
             long latency = System.currentTimeMillis() - start;
             log.error("LLM 调用异常: conversationId={}, error={}", conversation.getId(), e.getMessage(), e);
-            AiCallLog failLog = newLog(userId, conversation.getId(), requestType,
+            AiCallLog failLog = newLog(userId, conversation.getId(), requestType, meta,
                     llmProperties.getModel(), null, null, null, latency, 0, "50000",
                     truncate(e.getMessage(), 1000));
             failLog.setConversationId(null);
@@ -131,7 +137,7 @@ public class RagService {
         long latency = System.currentTimeMillis() - start;
 
         saveAssistantMessage(conversation.getId(), result.content(), citations);
-        aiCallLogMapper.insert(newLog(userId, conversation.getId(), requestType,
+        aiCallLogMapper.insert(newLog(userId, conversation.getId(), requestType, meta,
                 llmProperties.getModel(), result.promptTokens(), result.completionTokens(),
                 result.totalTokens(), latency, 1, null, null));
         return buildResponse(conversation.getId(), result.content(), citations);
@@ -190,13 +196,16 @@ public class RagService {
         messageMapper.insert(newMessage(conversationId, "ASSISTANT", content, metadata));
     }
 
-    private AiCallLog newLog(Long userId, Long conversationId, String requestType, String model,
+    private AiCallLog newLog(Long userId, Long conversationId, String requestType, AiLogMeta meta, String model,
                              Integer promptTokens, Integer completionTokens, Integer totalTokens,
                              Long latencyMs, int success, String errorCode, String errorMessage) {
         AiCallLog logEntry = new AiCallLog();
         logEntry.setUserId(userId);
         logEntry.setConversationId(conversationId);
         logEntry.setRequestType(requestType);
+        logEntry.setWorkflowIntent(meta == null ? null : meta.workflowIntent());
+        logEntry.setAgentSteps(meta == null ? null : meta.agentSteps());
+        logEntry.setToolCount(meta == null ? null : meta.toolCount());
         logEntry.setModel(model);
         logEntry.setPromptTokens(promptTokens);
         logEntry.setCompletionTokens(completionTokens);

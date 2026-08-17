@@ -238,3 +238,78 @@ curl http://localhost:8080/api/health
 > # 前端
 > $env:VITE_API_TARGET = 'http://localhost:8081'; npm run dev
 > ```
+
+## 当前进度：Phase 6 —— Agent + Workflow
+
+- Workflow：用 DeepSeek 对问题做意图分类（RAG / TOOL / CHAT，输出严格 JSON，
+  格式异常安全回退 RAG），负责“应该走哪条业务路径”
+- Agent：在 TOOL 路径内部做动态决策循环（AgentLoop），负责“路径内部如何执行”
+- Agent Loop：每轮调用 LLM（携带 tools）→ 执行全部 tool_calls 并回传结果 →
+  观察后继续或给出最终答案；支持一次返回多个 Tool Call、多轮决策
+- 防失控：最大 5 步、最大 10 次 Tool 调用、单任务 30 秒超时、相同 Tool+参数
+  重复调用检测、Tool 失败最多重试 1 次
+- Agent 复用现有能力：EmbeddingService / QdrantService / RagContextBuilder /
+  PromptService / ToolRegistry，不重复实现 RAG
+- `POST /api/chat` 新增 `mode=agent`（智能 Agent），RAG / TOOL / CHAT 模式保持兼容
+- AI 日志：request_type=AGENT + workflow_intent（RAG/TOOL/CHAT）+ agent_steps + tool_count
+- 前端 Chat 新增「智能 Agent」模式，折叠展示「Agent 执行过程」（Step、工具、参数、
+  成功状态、结果摘要），不展示模型隐藏推理
+
+### Agent Architecture
+
+```text
+AgentService（准备上下文 / 持久化 / 日志）
+    ↓
+AgentLoop（决策循环：LLM → 观察 → Tool → 观察 → … → 最终答案）
+    ↓
+LlmService（推理）      ToolRegistry（选择与分发）
+                              ↓
+                      ToolExecutor（search / get_document / stats）
+```
+
+`AgentContext` 保存 userId / conversationId / knowledgeBaseId / 原始问题 /
+messages / toolResults / step；Tool 结果必须进入下一轮 LLM Context。
+
+### Workflow Architecture
+
+```text
+用户问题 → IntentClassifier（DeepSeek 严格 JSON，异常回退 RAG）
+    ↓
+┌─────────┬──────────┬──────────┐
+│ RAG     │ TOOL     │ CHAT     │
+│ RagService │ AgentService │ LlmService │
+└─────────┴──────────┴──────────┘
+```
+
+关键区分（面试重点）：
+
+- Workflow = 路由：决定“这个问题走哪条业务路径”
+- Agent = 动态决策：在路径内部判断“要不要调工具、调哪个、何时停止”
+- Tool = 实际执行：检索 / 文档信息 / 统计
+- RAG = 知识检索：Embedding + Qdrant + Context
+- LLM = 推理与生成：分类、工具选择、最终回答
+
+### Agent Loop
+
+```text
+while step < maxSteps:
+    LLM(messages + tools)
+    if 无 tool_calls → 最终答案，返回
+    if tool_calls:
+        执行全部 Tool（逐个校验权限与参数）
+        保存 Tool Result，继续下一轮
+    if 无法处理 → 受控错误
+```
+
+### Tool Selection
+
+Tool 的选择完全由模型通过 Function Calling 决定，不做关键词判断；
+模型被明确告知当前用户可用的知识库列表，且每个 Tool 执行时后端再次校验归属。
+
+### Loop Protection
+
+- 最大步数 5（`AGENT_MAX_STEPS`）
+- 最大 Tool 调用 10（`AGENT_MAX_TOOL_CALLS`）
+- 单任务最长 30 秒（`AGENT_TIMEOUT_SECONDS`），超时返回“任务执行时间过长…”
+- 相同 Tool + 参数重复出现即终止（检测到重复的工具调用）
+- Tool 失败告知模型，最多重试 1 次，不无限重试

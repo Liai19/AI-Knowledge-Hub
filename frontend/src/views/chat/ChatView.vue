@@ -30,8 +30,9 @@ const citationChunks = ref([])
 const citationLoading = ref(false)
 
 const currentModeLabel = computed(() =>
-  form.mode === 'rag' ? '知识库问答' : form.mode === 'tool' ? '智能工具' : '普通对话')
+  form.mode === 'rag' ? '知识库问答' : form.mode === 'tool' ? '智能工具' : form.mode === 'agent' ? '智能 Agent' : '普通对话')
 const toolCallVisible = reactive({})
+const agentStepVisible = reactive({})
 
 function renderMarkdown(content) {
   try {
@@ -84,6 +85,7 @@ async function openConversation(conversationId) {
         content: message.content,
         citations: message.role === 'ASSISTANT' ? parseCitations(message.metadata) : [],
         toolCalls: message.role === 'ASSISTANT' ? parseToolCalls(message.metadata) : [],
+        agentSteps: [],
       }))
     scrollToBottom()
   } finally {
@@ -134,6 +136,7 @@ async function send() {
       content: data.message.content,
       citations: data.citations || [],
       toolCalls: data.toolCalls || [],
+      agentSteps: data.agentSteps || [],
     })
     await loadConversations()
     scrollToBottom()
@@ -220,6 +223,7 @@ onMounted(async () => {
           <el-radio-button value="rag">知识库问答</el-radio-button>
           <el-radio-button value="plain">普通对话</el-radio-button>
           <el-radio-button value="tool">智能工具</el-radio-button>
+          <el-radio-button value="agent">智能 Agent</el-radio-button>
         </el-radio-group>
         <el-select
           v-model="form.knowledgeBaseId"
@@ -250,6 +254,24 @@ onMounted(async () => {
                 <span v-if="toolCallVisible[`${index}-${ti}`]" class="tool-call-args">
                   参数：{{ formatArguments(toolCall.arguments) }}
                 </span>
+              </div>
+            </div>
+            <div v-if="msg.role === 'assistant' && msg.agentSteps.length > 0" class="agent-steps">
+              <div class="agent-steps-title">Agent 执行过程</div>
+              <div
+                v-for="(step, si) in msg.agentSteps"
+                :key="si"
+                class="agent-step"
+                @click="agentStepVisible[`${index}-${si}`] = !agentStepVisible[`${index}-${si}`]"
+              >
+                Step {{ step.step }} 🔧 {{ step.toolName }}
+                <el-tag size="small" :type="step.success ? 'success' : 'danger'">
+                  {{ step.success ? '成功' : '失败' }}
+                </el-tag>
+                <div v-if="agentStepVisible[`${index}-${si}`]" class="agent-step-detail">
+                  <div>参数：{{ formatArguments(step.arguments) }}</div>
+                  <div class="agent-step-summary">{{ step.summary }}</div>
+                </div>
               </div>
             </div>
             <div v-if="msg.role === 'assistant' && msg.citations.length > 0" class="citations">
@@ -432,6 +454,37 @@ onMounted(async () => {
   color: #606266;
   font-size: 12px;
   margin-top: 2px;
+}
+.agent-steps {
+  margin-top: 10px;
+  border-top: 1px dashed #dcdfe6;
+  padding-top: 8px;
+}
+.agent-steps-title {
+  font-size: 12px;
+  color: #909399;
+  margin-bottom: 4px;
+}
+.agent-step {
+  font-size: 13px;
+  color: #409eff;
+  cursor: pointer;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.agent-step-detail {
+  width: 100%;
+  color: #606266;
+  font-size: 12px;
+  background: #f7f8fa;
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+.agent-step-summary {
+  margin-top: 4px;
+  word-break: break-word;
 }
 .citation-item {
   font-size: 13px;

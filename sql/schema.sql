@@ -124,6 +124,8 @@ CREATE TABLE IF NOT EXISTS ai_call_logs (
   conversation_id   BIGINT UNSIGNED NULL COMMENT '所属会话（可为空）',
   request_type      VARCHAR(50)     NOT NULL DEFAULT 'CHAT' COMMENT '请求类型：CHAT / RAG_CHAT',
   tool_count        INT             NULL COMMENT 'Tool 调用次数（TOOL_CHAT 场景）',
+  agent_steps       INT             NULL COMMENT 'Agent 执行步数（AGENT 场景）',
+  workflow_intent   VARCHAR(20)     NULL COMMENT 'Workflow 意图：RAG / TOOL / CHAT',
   model             VARCHAR(100)    NULL COMMENT '使用的模型',
   prompt_tokens     INT             NULL COMMENT '输入 Token 数（API 未返回则为 NULL）',
   completion_tokens INT             NULL COMMENT '输出 Token 数（API 未返回则为 NULL）',

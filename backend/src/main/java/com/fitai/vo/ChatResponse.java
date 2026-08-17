@@ -13,4 +13,5 @@ public class ChatResponse {
     private MessageVO message;
     private List<CitationVO> citations;
     private List<ToolCallDisplayVO> toolCalls;
+    private List<AgentStepVO> agentSteps;
 }
