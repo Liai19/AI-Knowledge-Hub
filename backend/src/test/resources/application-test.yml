@@ -27,3 +27,21 @@ embedding:
   model: test-embedding-model
   dimension: 3
   batch-size: 1
+
+qdrant:
+  url: http://localhost:6333
+  collection: fitai_test_chunks
+  distance: Cosine
+
+llm:
+  base-url: http://llm.test
+  api-key: test-key
+  model: test-llm
+
+rag:
+  top-k: 5
+  score-threshold: 0.0
+  max-context-chunks: 5
+  max-context-chars: 12000
+  conversation-history-size: 10
+  max-message-chars: 4000

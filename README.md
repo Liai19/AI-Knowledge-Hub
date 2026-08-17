@@ -127,6 +127,65 @@ Chunk 重置为 PENDING 后重新 Embedding + upsert。普通 `index` 只处理�
 （默认 20）条文本一次请求返回，避免逐条请求。测试环境通过 Mock Embedding
 Provider（固定维度向量）验证流程；正式运行与手工验收必须调用真实 Embedding API。
 
+## 当前进度：Phase 4 —— DeepSeek + RAG 智能问答
+
+- DeepSeek（OpenAI-compatible `/chat/completions`）接入，`LLM_BASE_URL` / `LLM_API_KEY` /
+  `LLM_MODEL` 环境变量配置
+- 完整 RAG：Query Embedding → Qdrant 检索 → TopK Context → Prompt → DeepSeek → 答案 + 引用
+- 统一 System Prompt（角色 + 只依据上下文回答 + 防幻觉 + 闲聊处理）
+- 引用来源由后端根据 Qdrant 检索结果生成（不解析 LLM 输出，防伪）
+- 会话管理：conversations / conversation_messages（含引用 metadata），owner 校验
+- AI 调用日志：ai_call_logs（request_type、真实 usage、latency、错误码），独立事务保证失败日志落库
+- 前端：Chat 页面（Markdown 渲染、引用可点击查看 Chunk）、管理员 AI 日志页、Dashboard AI 统计
+
+### RAG Architecture
+
+```text
+用户问题
+  ↓ 权限校验（403）
+  ↓ Query Embedding（Qwen3-Embedding-0.6B / 1024 维）
+  ↓ Qdrant 相似度检索（knowledgeBaseId filter）
+  ↓ Score >= threshold 过滤 → Top K
+  ↓ RagContextBuilder 构造上下文（maxContextChunks / maxContextChars）
+  ↓ PromptService 组装：System + 最近 N 条历史 + Context + 当前问题
+  ↓ DeepSeek /chat/completions
+  ↓ 答案 + Citation（由后端基于检索结果生成）
+  ↓ 保存 Conversation / Message / AiCallLog
+```
+
+### Prompt Design
+
+System Prompt 固定角色为“企业知识库智能助手”，核心规则：
+只能依据【知识库上下文】回答事实问题；禁止编造；上下文不足时明确回复
+“根据当前知识库内容无法确定，请尝试换一种问法或补充相关文档。”；
+问候/闲聊可正常回答。检索结果为空时后端直接返回该提示，不调用 LLM。
+
+### Context Retrieval
+
+只把 Top K（默认 5）检索结果放入 Prompt，格式为 `[序号] 文档 / 页码 / 内容`，
+并受 `max-context-chunks` 与 `max-context-chars`（默认 12000）双重限制；
+对话历史只取最近 `conversation-history-size`（默认 10）条，单条消息超长截断，
+防止上下文无限膨胀。
+
+### Citation Design
+
+引用数组完全由后端根据 Qdrant 命中结果生成（documentId / documentName /
+pageNumber / chunkId / chunkIndex / score），保存到 assistant 消息的 metadata 中；
+不解析 LLM 文本里的页码，杜绝 LLM 编造引用。
+
+### Conversation Management
+
+`conversations`（user_id / title / knowledge_base_id）与
+`conversation_messages`（conversation_id / role / content / metadata）。
+`POST /api/chat` 未传 conversationId 时自动创建会话；所有会话接口做 owner 校验，
+用户 A 无法访问用户 B 的会话。
+
+### AI Logging
+
+每次 Chat 写入 `ai_call_logs`：request_type（RAG_CHAT / CHAT）、model、真实
+prompt/completion/total tokens（API 未返回则 NULL）、latency_ms、success、
+error_code、error_message。失败日志通过独立事务保存，即使外层事务回滚也不会丢失。
+
 ## 本地启动
 
 详见后续阶段的 `docs/deployment.md`，当前最小启动方式：

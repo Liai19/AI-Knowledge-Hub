@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fitai.mapper.ConversationMapper">
+
+    <insert id="insert" parameterType="com.fitai.entity.Conversation"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO conversations (user_id, title, knowledge_base_id)
+        VALUES (#{userId}, #{title}, #{knowledgeBaseId})
+    </insert>
+
+    <select id="findById" resultType="com.fitai.entity.Conversation">
+        SELECT id, user_id, title, knowledge_base_id, created_at, updated_at
+        FROM conversations
+        WHERE id = #{id}
+    </select>
+
+    <select id="findVOById" resultType="com.fitai.vo.ConversationVO">
+        SELECT c.id, c.user_id AS userId, c.title, c.knowledge_base_id AS knowledgeBaseId,
+               c.created_at AS createdAt, c.updated_at AS updatedAt,
+               (SELECT COUNT(*) FROM conversation_messages m WHERE m.conversation_id = c.id) AS messageCount
+        FROM conversations c
+        WHERE c.id = #{id}
+    </select>
+
+    <select id="findVOByOwnerId" resultType="com.fitai.vo.ConversationVO">
+        SELECT c.id, c.user_id AS userId, c.title, c.knowledge_base_id AS knowledgeBaseId,
+               c.created_at AS createdAt, c.updated_at AS updatedAt,
+               (SELECT COUNT(*) FROM conversation_messages m WHERE m.conversation_id = c.id) AS messageCount
+        FROM conversations c
+        WHERE c.user_id = #{userId}
+        ORDER BY c.updated_at DESC
+    </select>
+
+    <delete id="deleteById">
+        DELETE FROM conversations WHERE id = #{id}
+    </delete>
+
+</mapper>

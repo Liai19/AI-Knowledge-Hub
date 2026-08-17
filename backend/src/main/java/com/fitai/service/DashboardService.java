@@ -3,7 +3,9 @@ package com.fitai.service;
 import com.fitai.mapper.DocumentChunkMapper;
 import com.fitai.mapper.DocumentMapper;
 import com.fitai.mapper.KnowledgeBaseMapper;
+import com.fitai.mapper.AiCallLogMapper;
 import com.fitai.security.SecurityUtils;
+import com.fitai.vo.DashboardAiStatsVO;
 import com.fitai.vo.DashboardStatsVO;
 import com.fitai.vo.DocumentVO;
 import com.fitai.vo.VectorStatsVO;
@@ -17,6 +19,7 @@ public class DashboardService {
     private final KnowledgeBaseMapper knowledgeBaseMapper;
     private final DocumentMapper documentMapper;
     private final DocumentChunkMapper chunkMapper;
+    private final AiCallLogMapper aiCallLogMapper;
 
     public DashboardStatsVO stats() {
         Long userId = SecurityUtils.requireCurrentUserId();
@@ -41,5 +44,22 @@ public class DashboardService {
         }
         vo.setVectorStats(stats);
         return vo;
+    }
+
+    public DashboardAiStatsVO aiStats() {
+        Long userId = SecurityUtils.requireCurrentUserId();
+        int total = aiCallLogMapper.countByUserId(userId);
+        int success = aiCallLogMapper.countByUserIdAndSuccess(userId, 1);
+        double successRate = total == 0 ? 0.0 : (double) success / total;
+        Long totalTokens = aiCallLogMapper.sumTotalTokensByUserId(userId);
+        Double avgLatency = aiCallLogMapper.avgLatencyByUserId(userId);
+        return DashboardAiStatsVO.builder()
+                .totalCalls(total)
+                .todayCalls(aiCallLogMapper.countTodayByUserId(userId))
+                .ragCalls(aiCallLogMapper.countByUserIdAndRequestType(userId, "RAG_CHAT"))
+                .successRate(successRate)
+                .avgLatencyMs(avgLatency == null ? 0.0 : avgLatency)
+                .totalTokens(totalTokens == null ? 0L : totalTokens)
+                .build();
     }
 }

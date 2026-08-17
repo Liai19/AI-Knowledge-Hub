@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getDashboardStats } from '@/api/dashboard'
+import { getDashboardAiStats } from '@/api/dashboard'
 import { getHealth } from '@/api/health'
 
 const router = useRouter()
@@ -12,6 +13,8 @@ const healthError = ref('')
 
 const stats = ref(null)
 const statsLoading = ref(false)
+const aiStats = ref(null)
+const aiStatsLoading = ref(false)
 
 const techs = [
   { name: 'Spring Boot 3.5', desc: 'Java 21 后端框架，分层架构' },
@@ -49,6 +52,7 @@ async function loadStats() {
   statsLoading.value = true
   try {
     stats.value = await getDashboardStats()
+    aiStats.value = await getDashboardAiStats()
   } finally {
     statsLoading.value = false
   }
@@ -135,6 +139,48 @@ onMounted(() => {
       <p class="tip">
         未配置 Embedding API 时无法索引；配置后在文档页点击「建立索引」，失败原因会写入 vector_error。
       </p>
+    </section>
+
+    <section class="section">
+      <h2>AI 调用统计</h2>
+      <el-row v-loading="statsLoading" :gutter="16">
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ aiStats?.totalCalls ?? '-' }}</div>
+            <div class="stat-label">AI 总调用次数</div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ aiStats?.todayCalls ?? '-' }}</div>
+            <div class="stat-label">今日调用</div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ aiStats?.ragCalls ?? '-' }}</div>
+            <div class="stat-label">RAG 调用次数</div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ aiStats ? `${(aiStats.successRate * 100).toFixed(1)}%` : '-' }}</div>
+            <div class="stat-label">AI 成功率</div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ aiStats ? Math.round(aiStats.avgLatencyMs) : '-' }}</div>
+            <div class="stat-label">平均响应 (ms)</div>
+          </el-card>
+        </el-col>
+        <el-col :span="4">
+          <el-card shadow="hover" class="stat-card">
+            <div class="stat-value">{{ aiStats?.totalTokens ?? '-' }}</div>
+            <div class="stat-label">Token 使用量</div>
+          </el-card>
+        </el-col>
+      </el-row>
     </section>
 
     <section class="section">

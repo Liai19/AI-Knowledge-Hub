@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fitai.mapper.ConversationMessageMapper">
+
+    <insert id="insert" parameterType="com.fitai.entity.ConversationMessage"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO conversation_messages (conversation_id, role, content, metadata)
+        VALUES (#{conversationId}, #{role}, #{content}, #{metadata})
+    </insert>
+
+    <select id="findByConversationId" resultType="com.fitai.entity.ConversationMessage">
+        SELECT id, conversation_id, role, content, metadata, created_at
+        FROM conversation_messages
+        WHERE conversation_id = #{conversationId}
+        ORDER BY id
+    </select>
+
+    <select id="findRecent" resultType="com.fitai.entity.ConversationMessage">
+        SELECT * FROM (
+            SELECT id, conversation_id, role, content, metadata, created_at
+            FROM conversation_messages
+            WHERE conversation_id = #{conversationId}
+            ORDER BY id DESC
+            LIMIT #{limit}
+        ) t
+        ORDER BY t.id ASC
+    </select>
+
+    <select id="countByConversationId" resultType="int">
+        SELECT COUNT(*) FROM conversation_messages WHERE conversation_id = #{conversationId}
+    </select>
+
+    <delete id="deleteByConversationId">
+        DELETE FROM conversation_messages WHERE conversation_id = #{conversationId}
+    </delete>
+
+</mapper>

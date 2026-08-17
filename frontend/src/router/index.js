@@ -7,6 +7,8 @@ import DashboardView from '@/views/dashboard/DashboardView.vue'
 import KnowledgeListView from '@/views/knowledge/KnowledgeListView.vue'
 import DocumentListView from '@/views/documents/DocumentListView.vue'
 import SearchView from '@/views/search/SearchView.vue'
+import ChatView from '@/views/chat/ChatView.vue'
+import AiLogView from '@/views/admin/AiLogView.vue'
 
 const routes = [
   {
@@ -50,6 +52,18 @@ const routes = [
         component: SearchView,
         meta: { title: '向量检索', requiresAuth: true },
       },
+      {
+        path: 'chat',
+        name: 'chat',
+        component: ChatView,
+        meta: { title: 'AI 对话', requiresAuth: true },
+      },
+      {
+        path: 'admin/ai-logs',
+        name: 'ai-logs',
+        component: AiLogView,
+        meta: { title: 'AI 调用日志', requiresAuth: true, requiresAdmin: true },
+      },
     ],
   },
   { path: '/:pathMatch(.*)*', redirect: '/dashboard' },
@@ -68,6 +82,9 @@ router.beforeEach((to) => {
   }
   if (!to.meta.public && !userStore.isLoggedIn) {
     return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  if (to.meta.requiresAdmin && userStore.role !== 'ADMIN') {
+    return { path: '/dashboard' }
   }
   return true
 })

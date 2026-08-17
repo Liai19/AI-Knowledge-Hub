@@ -16,6 +16,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import com.fitai.vector.QdrantService;
+import com.fitai.mapper.AiCallLogMapper;
+import com.fitai.mapper.ConversationMapper;
+import com.fitai.mapper.ConversationMessageMapper;
 
 import java.util.Map;
 
@@ -45,12 +48,24 @@ public abstract class BaseIntegrationTest {
     @Autowired
     protected DocumentChunkMapper chunkMapper;
 
+    @Autowired
+    protected ConversationMapper conversationMapper;
+
+    @Autowired
+    protected ConversationMessageMapper conversationMessageMapper;
+
+    @Autowired
+    protected AiCallLogMapper aiCallLogMapper;
+
     // Phase 3：集成测试中统一 Mock Qdrant，避免依赖真实服务；真实 Qdrant 行为由 QdrantServiceTest 覆盖
     @MockitoBean
     protected QdrantService qdrantService;
 
     @BeforeEach
     void cleanDatabase() {
+        aiCallLogMapper.deleteAll();
+        conversationMessageMapper.deleteAll();
+        conversationMapper.deleteAll();
         chunkMapper.deleteAll();
         documentMapper.deleteAll();
         knowledgeBaseMapper.deleteAll();

@@ -50,3 +50,37 @@ CREATE TABLE IF NOT EXISTS document_chunks (
   created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS conversations (
+  id                BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id           BIGINT NOT NULL,
+  title             VARCHAR(200) NOT NULL DEFAULT '新会话',
+  knowledge_base_id BIGINT,
+  created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS conversation_messages (
+  id              BIGINT AUTO_INCREMENT PRIMARY KEY,
+  conversation_id BIGINT NOT NULL,
+  role            VARCHAR(20) NOT NULL,
+  content         CLOB NOT NULL,
+  metadata        CLOB,
+  created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS ai_call_logs (
+  id                BIGINT AUTO_INCREMENT PRIMARY KEY,
+  user_id           BIGINT,
+  conversation_id   BIGINT,
+  request_type      VARCHAR(50) NOT NULL DEFAULT 'CHAT',
+  model             VARCHAR(100),
+  prompt_tokens     INT,
+  completion_tokens INT,
+  total_tokens      INT,
+  latency_ms        BIGINT,
+  success           TINYINT NOT NULL DEFAULT 1,
+  error_code        VARCHAR(20),
+  error_message     VARCHAR(1000),
+  created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

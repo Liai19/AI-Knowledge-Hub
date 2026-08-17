@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.fitai.mapper.AiCallLogMapper">
+
+    <insert id="insert" parameterType="com.fitai.entity.AiCallLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_call_logs (user_id, conversation_id, request_type, model,
+                                  prompt_tokens, completion_tokens, total_tokens,
+                                  latency_ms, success, error_code, error_message)
+        VALUES (#{userId}, #{conversationId}, #{requestType}, #{model},
+                #{promptTokens}, #{completionTokens}, #{totalTokens},
+                #{latencyMs}, #{success}, #{errorCode}, #{errorMessage})
+    </insert>
+
+    <select id="countByUserId" resultType="int">
+        SELECT COUNT(*) FROM ai_call_logs WHERE user_id = #{userId}
+    </select>
+
+    <select id="countTodayByUserId" resultType="int">
+        SELECT COUNT(*) FROM ai_call_logs WHERE user_id = #{userId} AND created_at >= CURDATE()
+    </select>
+
+    <select id="countByUserIdAndRequestType" resultType="int">
+        SELECT COUNT(*) FROM ai_call_logs WHERE user_id = #{userId} AND request_type = #{requestType}
+    </select>
+
+    <select id="countByUserIdAndSuccess" resultType="int">
+        SELECT COUNT(*) FROM ai_call_logs WHERE user_id = #{userId} AND success = #{success}
+    </select>
+
+    <select id="sumTotalTokensByUserId" resultType="long">
+        SELECT COALESCE(SUM(total_tokens), 0) FROM ai_call_logs WHERE user_id = #{userId}
+    </select>
+
+    <select id="avgLatencyByUserId" resultType="double">
+        SELECT AVG(latency_ms) FROM ai_call_logs WHERE user_id = #{userId} AND latency_ms IS NOT NULL
+    </select>
+
+    <select id="findRecentLogs" resultType="com.fitai.vo.AiLogVO">
+        SELECT l.id,
+               l.user_id AS userId,
+               u.username,
+               l.conversation_id AS conversationId,
+               l.request_type AS requestType,
+               l.model,
+               l.prompt_tokens AS promptTokens,
+               l.completion_tokens AS completionTokens,
+               l.total_tokens AS totalTokens,
+               l.latency_ms AS latencyMs,
+               l.success,
+               l.error_code AS errorCode,
+               l.error_message AS errorMessage,
+               l.created_at AS createdAt
+        FROM ai_call_logs l
+        LEFT JOIN users u ON u.id = l.user_id
+        ORDER BY l.id DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

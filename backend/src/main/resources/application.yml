@@ -58,6 +58,22 @@ embedding:
   timeout-seconds: ${EMBEDDING_TIMEOUT_SECONDS:30}
   batch-size: ${EMBEDDING_BATCH_SIZE:20}
 
+# ---------- LLM（OpenAI-compatible，DeepSeek 等） ----------
+llm:
+  base-url: ${LLM_BASE_URL:}
+  api-key: ${LLM_API_KEY:}
+  model: ${LLM_MODEL:}
+  timeout-seconds: ${LLM_TIMEOUT_SECONDS:60}
+
+# ---------- RAG ----------
+rag:
+  top-k: ${RAG_TOP_K:5}
+  score-threshold: ${RAG_SCORE_THRESHOLD:0.6}
+  max-context-chunks: ${RAG_MAX_CONTEXT_CHUNKS:5}
+  max-context-chars: ${RAG_MAX_CONTEXT_CHARS:12000}
+  conversation-history-size: ${RAG_CONVERSATION_HISTORY_SIZE:10}
+  max-message-chars: ${RAG_MAX_MESSAGE_CHARS:4000}
+
 # ---------- 文件上传与 Chunk 切分（Phase 2） ----------
 app:
   upload:
