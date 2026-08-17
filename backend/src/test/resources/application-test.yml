@@ -1,0 +1,14 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:akh_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema-h2.sql
+
+jwt:
+  secret: test-secret-for-h2-integration-tests-0123456789
+  expire-hours: 1
